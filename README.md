@@ -73,6 +73,10 @@ Against `brandynfisher/ToolReplay` (45 stars, September 2026, issues disabled) t
 
 I wrote the problems up, then fixed them on a branch in my fork. Running issuegap against that branch now reports nothing. That round trip is the whole point of the project — find something, fix it, and check that the checker goes quiet.
 
+The first run is below. It only had three probes at the time; four more came later, and the current report has six findings. I kept the screenshot because it is the run that started the whole thing.
+
+![First issuegap run on ToolReplay](docs/screenshot.png)
+
 The full output is in [`reports/toolreplay.md`](reports/toolreplay.md).
 
 ## How it works, briefly
