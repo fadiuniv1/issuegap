@@ -16,7 +16,12 @@ SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "build", "dist"}
 
 def _local_sources(path: Path) -> dict[str, str]:
     files: dict[str, str] = {}
-    for file in path.rglob("*.py"):
+    candidates = list(path.rglob("*.py"))
+    for name in ("pyproject.toml", "README.md", "setup.cfg", "setup.py"):
+        direct = path / name
+        if direct.is_file():
+            candidates.append(direct)
+    for file in candidates:
         if any(part in SKIP_DIRS for part in file.parts):
             continue
         if file.stat().st_size > 200_000:

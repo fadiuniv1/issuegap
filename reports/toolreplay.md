@@ -34,12 +34,12 @@ Found 6 unreported problem(s); suppressed 0.
 - Evidence: adding '_issuegap_probe' to every sealed line still verifies as intact; the digest covers only args, index, prev, response, tool
 - Fix: Reject any field outside the allowed set in the sealed loader, or move to a versioned digest that hashes the whole canonical record minus the digest itself.
 
-### [MEDIUM] malformed sealed JSONL crashes the CLI instead of returning a usage error
+### [MEDIUM] malformed input crashes the CLI instead of returning a usage error
 
 - Probe: `cli-error-contract`
 - Location: `src/toolreplay/chain.py:119`
-- Evidence: cli.main(['verify', ...]) raised uncaught JSONDecodeError: Expecting value: line 1 column 1 (char 0) for input 'not json\n'; documented contract is exit code 2
-- Fix: Wrap json.loads() in the sealed loader and raise TranscriptError, then catch OSError/UnicodeDecodeError in cli.main() so every bad input returns exit code 2.
+- Evidence: cli.main(['verify', ...]) raised uncaught JSONDecodeError: Expecting value: line 1 column 1 (char 0) for input 'not json\n'; the documented contract is exit code 2
+- Fix: Wrap json.loads() in the file loader and convert the error to the project's input error type, then catch OSError and UnicodeDecodeError in cli.main().
 
 ### [MEDIUM] CLI crashes when the input path is not a readable file
 

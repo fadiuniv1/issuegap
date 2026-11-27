@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Added five probes: `version-drift`, `documented-commands`, `unclosed-files`,
+  `http-timeouts` and `weak-hash`.
+- Scans now read `pyproject.toml` and the README as well as Python files, so
+  packaging and docs can be checked.
+- Probes no longer assume the target CLI has a `verify` command. A `SystemExit`
+  from argparse cannot kill a scan.
+- The timeouts probe no longer mistakes `dict.get()` for an HTTP call.
+
 ## 0.2.0
 
 - Added four probes: `pinned-head`, `unhandled-os-error`, `index-continuity`

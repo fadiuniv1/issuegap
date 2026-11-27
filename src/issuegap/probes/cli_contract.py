@@ -82,33 +82,39 @@ class CliContractProbe(Probe):
         if cli is None:
             return []
 
-        with patch("builtins.open", lambda *a, **k: io.StringIO("not json\n")):
-            try:
-                with contextlib.redirect_stderr(io.StringIO()):
-                    code = cli.main(["verify", "dummy"])
-            except Exception as exc:
-                path, line = locations[0]
-                return [
-                    Finding(
-                        probe=self.name,
-                        severity=Severity.MEDIUM,
-                        title="malformed sealed JSONL crashes the CLI instead of returning a usage error",
-                        file=path,
-                        line=line,
-                        evidence=(
-                            f"cli.main(['verify', ...]) raised uncaught "
-                            f"{type(exc).__name__}: {exc} for input 'not json\\n'; "
-                            "documented contract is exit code 2"
-                        ),
-                        suggested_fix=(
-                            "Wrap json.loads() in the sealed loader and raise TranscriptError, "
-                            "then catch OSError/UnicodeDecodeError in cli.main() so every "
-                            "bad input returns exit code 2."
-                        ),
-                    )
-                ]
-            if code == 2:
-                return []
+        for command in ("verify", "check", "scan", "lint", "replay", "seal"):
+            with patch("builtins.open", lambda *a, **k: io.StringIO("not json\n")):
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
+                        io.StringIO()
+                    ):
+                        code = cli.main([command, "dummy"])
+                except SystemExit:
+                    continue
+                except Exception as exc:
+                    path, line = locations[0]
+                    return [
+                        Finding(
+                            probe=self.name,
+                            severity=Severity.MEDIUM,
+                            title="malformed input crashes the CLI instead of returning a usage error",
+                            file=path,
+                            line=line,
+                            evidence=(
+                                f"cli.main(['{command}', ...]) raised uncaught "
+                                f"{type(exc).__name__}: {exc} for input 'not json\\n'; "
+                                "the documented contract is exit code 2"
+                            ),
+                            suggested_fix=(
+                                "Wrap json.loads() in the file loader and convert the error to "
+                                "the project's input error type, then catch OSError and "
+                                "UnicodeDecodeError in cli.main()."
+                            ),
+                        )
+                    ]
+                if code == 2:
+                    return []
+        return []
 
         path, line = locations[0]
         return [

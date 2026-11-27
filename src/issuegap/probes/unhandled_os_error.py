@@ -57,28 +57,33 @@ class UnhandledOsErrorProbe(Probe):
         if cli is None:
             return []
 
-        with patch("builtins.open", _raise_is_a_directory):
-            try:
-                with contextlib.redirect_stderr(io.StringIO()):
-                    code = cli.main(["verify", "dummy"])
-            except Exception as exc:
-                return [
-                    Finding(
-                        probe=self.name,
-                        severity=Severity.MEDIUM,
-                        title="CLI crashes when the input path is not a readable file",
-                        file=f"src/{package}/cli.py",
-                        line=None,
-                        evidence=(
-                            f"open() raising IsADirectoryError escaped cli.main() as "
-                            f"{type(exc).__name__}; only FileNotFoundError is handled"
-                        ),
-                        suggested_fix=(
-                            "Catch OSError after FileNotFoundError and return the usage "
-                            "exit code with a short message."
-                        ),
-                    )
-                ]
-            if code == 2:
-                return []
+        for command in ("verify", "check", "scan", "lint", "replay"):
+            with patch("builtins.open", _raise_is_a_directory):
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
+                        io.StringIO()
+                    ):
+                        code = cli.main([command, "dummy"])
+                except SystemExit:
+                    continue
+                except Exception as exc:
+                    return [
+                        Finding(
+                            probe=self.name,
+                            severity=Severity.MEDIUM,
+                            title="CLI crashes when the input path is not a readable file",
+                            file=f"src/{package}/cli.py",
+                            line=None,
+                            evidence=(
+                                f"open() raising IsADirectoryError escaped cli.main() as "
+                                f"{type(exc).__name__}; only FileNotFoundError is handled"
+                            ),
+                            suggested_fix=(
+                                "Catch OSError after FileNotFoundError and return the usage "
+                                "exit code with a short message."
+                            ),
+                        )
+                    ]
+                if code == 2:
+                    return []
         return []

@@ -74,10 +74,14 @@ def fetch_sources(
         f"/repos/{owner}/{repo}/git/trees/{urllib.parse.quote(branch)}?recursive=1",
         token,
     )
+    metadata = {"pyproject.toml", "setup.cfg", "setup.py"}
     files: dict[str, str] = {}
     for entry in tree.get("tree", []):
         path = entry.get("path", "")
-        if entry.get("type") != "blob" or not path.endswith(".py"):
+        is_metadata = path in metadata or (
+            path.count("/") == 0 and path.lower().startswith("readme")
+        )
+        if entry.get("type") != "blob" or not (path.endswith(".py") or is_metadata):
             continue
         if entry.get("size", 0) > max_bytes:
             continue

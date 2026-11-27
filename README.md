@@ -51,7 +51,7 @@ Exit codes: `0` means clean, `1` means it found something, `2` means the command
 
 ## What it checks right now
 
-There are seven probes. Each one first reads the code and then proves the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk.
+There are twelve probes. Most of them read the code and prove the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk. The newer ones also look at packaging and docs, because that is where a few annoying bugs like to hide.
 
 | Probe | What it catches |
 | --- | --- |
@@ -62,6 +62,11 @@ There are seven probes. Each one first reads the code and then proves the proble
 | `unhandled-os-error` | a directory or permission error that crashes the CLI |
 | `index-continuity` | sealed records with gaps that transcript parsing would reject |
 | `mutable-defaults` | a list or dict default shared between calls |
+| `version-drift` | `pyproject.toml` and `__version__` disagreeing |
+| `documented-commands` | README advertising a subcommand that does not exist |
+| `unclosed-files` | `open()` with no `with` block |
+| `http-timeouts` | a network call that can hang forever |
+| `weak-hash` | MD5 or SHA-1 used for integrity |
 
 Run `issuegap probes` to see the installed list.
 

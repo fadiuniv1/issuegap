@@ -4,10 +4,15 @@ from issuegap.probes.auth_fields import AuthFieldsProbe
 from issuegap.probes.base import Probe
 from issuegap.probes.chain_anchor import ChainAnchorProbe
 from issuegap.probes.cli_contract import CliContractProbe
+from issuegap.probes.documented_commands import DocumentedCommandsProbe
+from issuegap.probes.http_timeouts import HttpTimeoutsProbe
 from issuegap.probes.index_continuity import IndexContinuityProbe
 from issuegap.probes.mutable_defaults import MutableDefaultsProbe
 from issuegap.probes.pinned_head import PinnedHeadProbe
+from issuegap.probes.unclosed_files import UnclosedFilesProbe
 from issuegap.probes.unhandled_os_error import UnhandledOsErrorProbe
+from issuegap.probes.version_drift import VersionDriftProbe
+from issuegap.probes.weak_hash import WeakHashProbe
 
 ALL_PROBES: tuple[type[Probe], ...] = (
     CliContractProbe,
@@ -17,6 +22,11 @@ ALL_PROBES: tuple[type[Probe], ...] = (
     UnhandledOsErrorProbe,
     IndexContinuityProbe,
     MutableDefaultsProbe,
+    VersionDriftProbe,
+    DocumentedCommandsProbe,
+    UnclosedFilesProbe,
+    HttpTimeoutsProbe,
+    WeakHashProbe,
 )
 
 
