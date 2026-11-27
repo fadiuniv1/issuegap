@@ -18,10 +18,10 @@ class TestCli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("issuegap "))
 
-    def test_probes_lists_three(self):
+    def test_probes_lists_all(self):
         code, out, _ = run(["probes"])
         self.assertEqual(code, 0)
-        self.assertEqual(len(out.strip().splitlines()), 3)
+        self.assertEqual(len(out.strip().splitlines()), 7)
 
     def test_bad_target_is_usage_error(self):
         code, out, _ = run(["scan", "not-a-target"])

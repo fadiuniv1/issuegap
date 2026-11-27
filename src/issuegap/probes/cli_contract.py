@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import io
 from unittest.mock import patch
 
@@ -83,7 +84,8 @@ class CliContractProbe(Probe):
 
         with patch("builtins.open", lambda *a, **k: io.StringIO("not json\n")):
             try:
-                code = cli.main(["verify", "dummy"])
+                with contextlib.redirect_stderr(io.StringIO()):
+                    code = cli.main(["verify", "dummy"])
             except Exception as exc:
                 path, line = locations[0]
                 return [

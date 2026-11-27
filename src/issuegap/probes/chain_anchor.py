@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import io
-from unittest.mock import patch
-
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle, load_package
+from issuegap.probes.base import Probe, SourceBundle, load_package, verify_sealed_text
 from issuegap.probes.cli_contract import find_package
 
 
@@ -33,37 +30,41 @@ class ChainAnchorProbe(Probe):
         )
         links = chain.seal(transcript.parse_text(sample))
         full = chain.links_to_jsonl(links)
+        lines = full.splitlines()
+        link_lines = [line for line in lines if '"anchor"' not in line]
+        anchor_lines = [line for line in lines if '"anchor"' in line]
 
-        def verifies(text: str) -> bool:
-            with patch("builtins.open", lambda *a, **k: io.StringIO(text)):
-                return bool(chain.verify(chain.load_sealed("dummy")).ok)
-
+        # Remove a middle record and re-seal what is left, but keep whatever
+        # anchor the original file had. A good verifier must notice the stale
+        # count even though the hashes themselves were recomputed.
         kept = [links[0].record, links[2].record, links[3].record]
-        deleted = chain.links_to_jsonl(chain.seal(kept))
-        deleted_ok = verifies(deleted)
-        truncated_ok = verifies("\n".join(full.splitlines()[:-1]) + "\n")
+        recreated = chain.links_to_jsonl(chain.seal(kept)).splitlines()
+        recreated_link_lines = [line for line in recreated if '"anchor"' not in line]
+        deleted = recreated_link_lines + anchor_lines
+        truncated = link_lines[:-1] + anchor_lines
+
+        deleted_ok = verify_sealed_text(chain, "\n".join(deleted) + "\n")
+        truncated_ok = verify_sealed_text(chain, "\n".join(truncated) + "\n")
 
         if not deleted_ok and not truncated_ok:
             return []
 
         parts = []
         if deleted_ok:
-            parts.append("removing the middle record and re-sealing still verifies")
+            parts.append("removing the middle record still verifies")
         if truncated_ok:
-            parts.append("dropping the last line still verifies")
+            parts.append("dropping the last record still verifies")
         return [
             Finding(
                 probe=self.name,
                 severity=Severity.HIGH,
-                title="hash chain has no anchor, so removed records are undetectable",
+                title="hash chain has no working anchor, so removed records are undetectable",
                 file=f"src/{package}/chain.py",
                 line=None,
                 evidence="; ".join(parts) + " (both should be reported as broken)",
                 suggested_fix=(
-                    "Emit an optional trailer with the record count and final head digest, "
-                    "check it in verify(), and enforce contiguous 0..n-1 indices. For files "
-                    "without a trailer, print 'chain: intact (unanchored)' instead of a "
-                    "plain intact result."
+                    "Write a trailer with the record count and final head digest, check it "
+                    "in verify(), and enforce contiguous 0..n-1 indices."
                 ),
             )
         ]

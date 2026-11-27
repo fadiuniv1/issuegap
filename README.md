@@ -51,13 +51,17 @@ Exit codes: `0` means clean, `1` means it found something, `2` means the command
 
 ## What it checks right now
 
-There are three probes. Each one first reads the code and then proves the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk.
+There are seven probes. Each one first reads the code and then proves the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk.
 
 | Probe | What it catches |
 | --- | --- |
 | `cli-error-contract` | bad input that escapes as a traceback instead of a clean usage error |
 | `unauthenticated-fields` | extra fields in a sealed record that the digest never covers |
 | `missing-chain-anchor` | a hash chain where deleting a record still says "chain: intact" |
+| `pinned-head` | no way to check a head digest stored outside the file |
+| `unhandled-os-error` | a directory or permission error that crashes the CLI |
+| `index-continuity` | sealed records with gaps that transcript parsing would reject |
+| `mutable-defaults` | a list or dict default shared between calls |
 
 Run `issuegap probes` to see the installed list.
 
@@ -65,7 +69,9 @@ A finding only shows up when the static check and the runtime check agree. That 
 
 ## A real run
 
-Against `brandynfisher/ToolReplay` (45 stars, September 2026, no open issues) the tool reports three problems. One of them: deleting a record from a sealed transcript and recomputing the chain still verifies as intact. The repo promises tamper detection, so that one matters.
+Against `brandynfisher/ToolReplay` (45 stars, September 2026, issues disabled) the tool reports six problems. One of them: deleting a record from a sealed transcript and re-sealing the rest still verifies as intact. The repo promises tamper detection, so that one matters.
+
+I wrote the problems up, then fixed them on a branch in my fork. Running issuegap against that branch now reports nothing. That round trip is the whole point of the project — find something, fix it, and check that the checker goes quiet.
 
 The full output is in [`reports/toolreplay.md`](reports/toolreplay.md).
 

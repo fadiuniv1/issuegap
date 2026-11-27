@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import ast
+import io
 import sys
 import types
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from unittest.mock import patch
 
 from issuegap.models import Finding
 
@@ -77,6 +79,15 @@ def _dependencies(source: str, package: str) -> set[str]:
                 if alias.name == package or alias.name.startswith(package + "."):
                     deps.add(alias.name)
     return deps
+
+
+def verify_sealed_text(chain_module: types.ModuleType, text: str) -> bool:
+    """Verify sealed text, using verify_file when the target supports anchors."""
+    with patch("builtins.open", lambda *a, **k: io.StringIO(text)):
+        verify_file = getattr(chain_module, "verify_file", None)
+        if verify_file is not None:
+            return bool(verify_file("dummy").ok)
+        return bool(chain_module.verify(chain_module.load_sealed("dummy")).ok)
 
 
 def load_package(bundle: SourceBundle, package: str) -> types.ModuleType:
