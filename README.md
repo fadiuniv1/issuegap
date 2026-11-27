@@ -1,0 +1,95 @@
+# issuegap
+
+A small Python tool that finds bugs in a repo which nobody has reported yet.
+
+I got tired of opening a project, spotting something broken, and then finding out it was already discussed in issue #412 from three months ago. The opposite is worse: you stare at a suspicious line for an hour, unsure if it matters. `issuegap` tries to cut out both problems. It looks for a handful of bug patterns I keep running into, proves each one by running the code with bad input, and then checks GitHub so you only see the things that are still unreported.
+
+It has no third-party dependencies. Python 3.11 or newer is enough.
+
+## Install
+
+From a checkout:
+
+```sh
+pip install .
+issuegap version
+```
+
+Or run it without installing:
+
+```sh
+PYTHONPATH=src python -m issuegap version
+```
+
+## Use it
+
+Scan a GitHub repo:
+
+```sh
+issuegap scan brandynfisher/ToolReplay
+```
+
+Add `--github` to drop findings that already have an issue or PR:
+
+```sh
+issuegap scan brandynfisher/ToolReplay --github
+```
+
+Scan a local folder instead:
+
+```sh
+issuegap scan ./some-repo
+```
+
+JSON output is there if you want to feed something else:
+
+```sh
+issuegap scan owner/repo --format json --output report.json
+```
+
+Exit codes: `0` means clean, `1` means it found something, `2` means the command itself went wrong. That makes it usable in CI without much fuss.
+
+## What it checks right now
+
+There are three probes. Each one first reads the code and then proves the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk.
+
+| Probe | What it catches |
+| --- | --- |
+| `cli-error-contract` | bad input that escapes as a traceback instead of a clean usage error |
+| `unauthenticated-fields` | extra fields in a sealed record that the digest never covers |
+| `missing-chain-anchor` | a hash chain where deleting a record still says "chain: intact" |
+
+Run `issuegap probes` to see the installed list.
+
+A finding only shows up when the static check and the runtime check agree. That is deliberate. A single AST pattern is easy to misread; actually triggering the bad behaviour is much harder to argue with.
+
+## A real run
+
+Against `brandynfisher/ToolReplay` (45 stars, September 2026, no open issues) the tool reports three problems. One of them: deleting a record from a sealed transcript and recomputing the chain still verifies as intact. The repo promises tamper detection, so that one matters.
+
+The full output is in [`reports/toolreplay.md`](reports/toolreplay.md).
+
+## How it works, briefly
+
+1. Pull the Python files from GitHub, or read them from a local folder.
+2. Execute the package from strings using `exec()` and a fake `open()`. This is why the target never gets modified.
+3. Feed each probe deliberately awkward input and watch what happens.
+4. Compare the results with issues and PRs. If someone already reported it, move it to the "Already reported" section instead of shouting about it again.
+
+## What it does not do
+
+It is not a general bug finder. It only knows the patterns someone taught it. Want it to catch something else? Add a probe under `src/issuegap/probes/` and register it in `registry.py`. That is the whole extension point.
+
+It also uses a rough word-overlap score to match findings to issues. It can miss a report worded in a completely different way. The suppressed list is printed so you can check its work.
+
+## Tests
+
+```sh
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+The probe tests use a saved copy of ToolReplay's source, so they run offline.
+
+## License
+
+MIT.

@@ -1,0 +1,83 @@
+"""The small data types shared by every part of issuegap."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class Severity(str, Enum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One suspected bug that a probe managed to prove at runtime."""
+
+    probe: str
+    severity: Severity
+    title: str
+    file: str
+    line: int | None
+    evidence: str
+    suggested_fix: str
+
+    def key(self) -> tuple[str, int, str, str]:
+        return (self.file, self.line or 0, self.probe, self.title)
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "probe": self.probe,
+            "severity": self.severity.value,
+            "title": self.title,
+            "file": self.file,
+            "line": self.line,
+            "evidence": self.evidence,
+            "suggested_fix": self.suggested_fix,
+        }
+
+
+@dataclass(frozen=True)
+class Suppressed:
+    """A finding that was dropped because an issue or PR already covers it."""
+
+    finding: Finding
+    issue_number: int
+    issue_title: str
+    score: float
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "finding": self.finding.title,
+            "issue_number": self.issue_number,
+            "issue_title": self.issue_title,
+            "score": round(self.score, 3),
+        }
+
+
+@dataclass(frozen=True)
+class Report:
+    """Everything a scan produced, in a form that sorts and prints cleanly."""
+
+    target: str
+    findings: tuple[Finding, ...] = field(default_factory=tuple)
+    suppressed: tuple[Suppressed, ...] = field(default_factory=tuple)
+    notes: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        return {
+            "findings": len(self.findings),
+            "suppressed": len(self.suppressed),
+        }
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "target": self.target,
+            "counts": self.counts,
+            "notes": list(self.notes),
+            "findings": [f.to_dict() for f in sorted(self.findings, key=Finding.key)],
+            "suppressed": [s.to_dict() for s in self.suppressed],
+        }
