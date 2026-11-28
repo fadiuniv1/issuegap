@@ -7,12 +7,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from issuegap import cli
+from issuegap.gitinfo import GitRemote, GitState
 from issuegap.probes.base import SourceBundle
 from issuegap.probes.assert_statements import AssertStatementsProbe
 from issuegap.probes.entry_points import EntryPointProbe
 from issuegap.probes.hardcoded_secrets import HardcodedSecretsProbe
 from issuegap.probes.missing_encoding import MissingEncodingProbe
-from issuegap.scanner import scan
+from issuegap.scanner import _unique_issues, scan
 
 
 def bundle(files):
@@ -62,6 +63,17 @@ class TestNewProbes(unittest.TestCase):
 
 
 class TestAutoGithub(unittest.TestCase):
+    HEAD = "a" * 40
+    OTHER = "b" * 40
+
+    def state(self, *, head=None, dirty=False, remotes=()):
+        return GitState(
+            head=head or self.HEAD,
+            branch="main",
+            dirty=dirty,
+            remotes=tuple(remotes),
+        )
+
     def test_owner_repo_checks_issues_by_default(self):
         with (
             patch("issuegap.scanner.gh.fetch_sources", return_value=("main", {})),
@@ -79,9 +91,77 @@ class TestAutoGithub(unittest.TestCase):
             scan("owner/repo", use_github=False, only=["version-drift"])
         issues.assert_not_called()
 
-    def test_local_path_never_checks_issues(self):
-        with patch("issuegap.scanner.gh.fetch_issues") as issues:
+    def test_local_matching_remote_checks_issues(self):
+        remote = GitRemote("origin", "someone", "repo")
+        with (
+            patch("issuegap.scanner.gitinfo.read", return_value=self.state(remotes=(remote,))),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.HEAD)),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
+            report = scan(".", only=["version-drift"])
+        issues.assert_called_once_with("someone", "repo", None)
+        self.assertEqual(report.notes, ())
+
+    def test_fork_checks_origin_and_upstream(self):
+        origin = GitRemote("origin", "me", "fork")
+        upstream = GitRemote("upstream", "them", "upstream")
+        with (
+            patch(
+                "issuegap.scanner.gitinfo.read",
+                return_value=self.state(remotes=(origin, upstream)),
+            ),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.HEAD)),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
             scan(".", only=["version-drift"])
+        self.assertEqual(issues.call_count, 2)
+
+    def test_duplicate_issues_are_removed(self):
+        items = [
+            {"id": 1, "number": 1},
+            {"id": 1, "number": 2},
+            {"id": 2, "number": 3},
+        ]
+        self.assertEqual(len(_unique_issues(items)), 2)
+
+    def test_mismatched_head_skips_github_with_note(self):
+        remote = GitRemote("origin", "someone", "repo")
+        with (
+            patch("issuegap.scanner.gitinfo.read", return_value=self.state(remotes=(remote,))),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.OTHER)),
+            patch("issuegap.scanner.gh.fetch_issues") as issues,
+        ):
+            report = scan(".", only=["version-drift"])
+        issues.assert_not_called()
+        self.assertTrue(any("does not match" in note for note in report.notes))
+
+    def test_dirty_tree_skips_github(self):
+        remote = GitRemote("origin", "someone", "repo")
+        with (
+            patch(
+                "issuegap.scanner.gitinfo.read",
+                return_value=self.state(dirty=True, remotes=(remote,)),
+            ),
+            patch("issuegap.scanner.gh.fetch_issues") as issues,
+        ):
+            report = scan(".", only=["version-drift"])
+        issues.assert_not_called()
+        self.assertTrue(any("uncommitted changes" in note for note in report.notes))
+
+    def test_explicit_github_forces_mismatch(self):
+        remote = GitRemote("origin", "someone", "repo")
+        with (
+            patch("issuegap.scanner.gitinfo.read", return_value=self.state(remotes=(remote,))),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.OTHER)),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
+            report = scan(".", use_github=True, only=["version-drift"])
+        issues.assert_called_once()
+        self.assertTrue(any("forced despite HEAD mismatch" in note for note in report.notes))
+
+    def test_no_github_flag_skips_local_scan(self):
+        with patch("issuegap.scanner.gh.fetch_issues") as issues:
+            scan(".", use_github=False, only=["version-drift"])
         issues.assert_not_called()
 
 

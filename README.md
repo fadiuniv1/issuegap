@@ -29,6 +29,8 @@ The common case is one command. In a checkout, `issuegap` scans the folder you a
 issuegap
 ```
 
+In a git checkout it also reads `origin` and `upstream`. It uses their issues only when the tree is clean and local HEAD matches the remote default branch; otherwise the report says why it skipped. That check came from a fork I had left for a week — checking it against today's issues would have been misleading.
+
 Give it a GitHub repo and it also checks issues and PRs, so you don't get told about something that was already reported:
 
 ```sh
@@ -45,6 +47,12 @@ If you would rather skip the GitHub lookup, add `--no-github`:
 
 ```sh
 issuegap brandynfisher/ToolReplay --no-github
+```
+
+If you know the checkout is old but still want the lookup, `--github` forces it:
+
+```sh
+issuegap --github
 ```
 
 The old spelling still works, so scripts don't break:

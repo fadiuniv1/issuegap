@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Local scans now read git remotes before checking GitHub issues. The lookup
+  only runs when the tree is clean and local HEAD matches a remote's default
+  branch tip; otherwise the report explains the skip.
+- Forks check both `origin` and `upstream`, with duplicate issues removed.
+- `--github` forces the lookup when a checkout is behind, and `--no-github`
+  turns it off completely.
+- Added `gitinfo` plus tests for remote parsing, symref parsing and the new
+  decision rules.
+
 ## 0.5.0
 
 - `issuegap` with no arguments scans the current folder.

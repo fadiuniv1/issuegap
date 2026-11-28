@@ -30,6 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  issuegap                  scan this folder\n"
             "  issuegap owner/repo       scan a repo and check its issues/PRs\n"
             "  issuegap --json           print JSON instead of markdown\n"
+            "  issuegap --no-github      skip the GitHub issue lookup\n"
             "  issuegap diff a.json b.json\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
