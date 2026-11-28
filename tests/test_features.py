@@ -66,6 +66,14 @@ class TestAutoGithub(unittest.TestCase):
     HEAD = "a" * 40
     OTHER = "b" * 40
 
+    def setUp(self):
+        info = patch("issuegap.scanner.gh.fetch_repo_info", return_value={})
+        info.start()
+        self.addCleanup(info.stop)
+        head = patch("issuegap.scanner.gh.fetch_branch_head", return_value=self.HEAD)
+        head.start()
+        self.addCleanup(head.stop)
+
     def state(self, *, head=None, dirty=False, remotes=()):
         return GitState(
             head=head or self.HEAD,
@@ -100,7 +108,7 @@ class TestAutoGithub(unittest.TestCase):
         ):
             report = scan(".", only=["version-drift"])
         issues.assert_called_once_with("someone", "repo", None)
-        self.assertEqual(report.notes, ())
+        self.assertTrue(any("GitHub check: someone/repo" in note for note in report.notes))
 
     def test_fork_checks_origin_and_upstream(self):
         origin = GitRemote("origin", "me", "fork")
@@ -115,6 +123,26 @@ class TestAutoGithub(unittest.TestCase):
         ):
             scan(".", only=["version-drift"])
         self.assertEqual(issues.call_count, 2)
+
+    def test_fork_parent_is_found_from_github_metadata(self):
+        origin = GitRemote("origin", "me", "fork")
+        fork_info = {
+            "fork": True,
+            "parent": {"full_name": "them/upstream", "default_branch": "main"},
+        }
+        with (
+            patch("issuegap.scanner.gitinfo.read", return_value=self.state(remotes=(origin,))),
+            patch(
+                "issuegap.scanner.gh.fetch_repo_info",
+                side_effect=lambda owner, repo, token: fork_info if repo == "fork" else {},
+            ),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.HEAD)),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
+            report = scan(".", only=["version-drift"])
+        self.assertEqual(issues.call_count, 2)
+        self.assertEqual(issues.call_args_list[1].args[:2], ("them", "upstream"))
+        self.assertTrue(any("them/upstream" in note for note in report.notes))
 
     def test_duplicate_issues_are_removed(self):
         items = [

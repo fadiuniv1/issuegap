@@ -64,6 +64,27 @@ def fetch_issues(owner: str, repo: str, token: str | None = None) -> list[dict[s
     return found
 
 
+def fetch_repo_info(owner: str, repo: str, token: str | None = None) -> dict[str, Any]:
+    """Return repository metadata, including the parent when it is a fork."""
+    return _json(f"/repos/{owner}/{repo}", token)
+
+
+def fetch_branch_head(
+    owner: str, repo: str, branch: str, token: str | None = None
+) -> str | None:
+    """Return the sha at a branch tip, or None if GitHub will not tell us."""
+    try:
+        info = _json(
+            f"/repos/{owner}/{repo}/branches/{urllib.parse.quote(branch, safe='')}",
+            token,
+        )
+    except GitHubError:
+        return None
+    commit = info.get("commit") if isinstance(info, dict) else None
+    sha = commit.get("sha") if isinstance(commit, dict) else None
+    return sha if isinstance(sha, str) else None
+
+
 def fetch_sources(
     owner: str, repo: str, token: str | None = None, max_bytes: int = 200_000
 ) -> tuple[str, dict[str, str]]:

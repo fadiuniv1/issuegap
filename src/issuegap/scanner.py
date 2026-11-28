@@ -59,20 +59,50 @@ def _local_github_issues(
             notes.append("GitHub check skipped: no GitHub remote found")
         return []
 
+    remotes = list(state.remotes)
+    known = {(remote.owner, remote.repo) for remote in remotes}
+    virtual_tips: dict[str, tuple[str | None, str | None]] = {}
+    for remote in list(remotes):
+        try:
+            info = gh.fetch_repo_info(remote.owner, remote.repo, token)
+        except gh.GitHubError as exc:
+            notes.append(f"could not check fork parent for {remote.name}: {exc}")
+            continue
+        parent = info.get("parent") if isinstance(info, dict) else None
+        full_name = parent.get("full_name") if isinstance(parent, dict) else None
+        if not isinstance(full_name, str) or "/" not in full_name:
+            continue
+        parent_owner, parent_repo = full_name.split("/", 1)
+        if (parent_owner, parent_repo) in known:
+            continue
+        known.add((parent_owner, parent_repo))
+        name = f"{remote.name}:parent"
+        parent_branch = parent.get("default_branch") or "main"
+        virtual_tips[name] = (
+            parent_branch,
+            gh.fetch_branch_head(parent_owner, parent_repo, parent_branch, token),
+        )
+        remotes.append(gitinfo.GitRemote(name, parent_owner, parent_repo))
+
+    def tip_for(remote: gitinfo.GitRemote) -> tuple[str | None, str | None]:
+        if remote.name in virtual_tips:
+            return virtual_tips[remote.name]
+        return gitinfo.default_branch(path, remote.name)
+
     selected: list[gitinfo.GitRemote] = []
     remote_state: dict[str, tuple[str | None, str | None]] = {}
     if use_github is True:
-        selected = list(state.remotes)
+        selected = list(remotes)
         for remote in selected:
-            remote_state[remote.name] = gitinfo.default_branch(path, remote.name)
+            remote_state[remote.name] = tip_for(remote)
     else:
         if state.dirty or not state.head:
             reason = "local tree has uncommitted changes" if state.dirty else "cannot read local HEAD"
             notes.append(f"GitHub check skipped: {reason}")
             return []
         mismatches: list[str] = []
-        for remote in state.remotes:
-            branch, tip = gitinfo.default_branch(path, remote.name)
+        for remote in remotes:
+            branch, tip = tip_for(remote)
             remote_state[remote.name] = (branch, tip)
             if tip == state.head:
                 selected.append(remote)
@@ -86,6 +116,10 @@ def _local_github_issues(
             )
             return []
 
+    notes.append(
+        "GitHub check: "
+        + ", ".join(f"{remote.owner}/{remote.repo} ({remote.name})" for remote in selected)
+    )
     issues: list[dict[str, object]] = []
     forced: list[str] = []
     for remote in selected:

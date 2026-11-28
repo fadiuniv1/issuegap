@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2
+
+- Forks are now detected from GitHub metadata, so a clone with only an
+  `origin` remote still checks the upstream parent's issues and PRs.
+- Reports now name the repositories used for the GitHub check.
+
 ## 0.6.1
 
 - A "GitHub check skipped" note no longer makes a clean scan exit with the
