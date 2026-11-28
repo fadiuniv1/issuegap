@@ -43,6 +43,13 @@ class TestCli(unittest.TestCase):
         self.assertEqual(mocked.call_args.args, (".",))
         self.assertIsNone(mocked.call_args.kwargs["use_github"])
 
+    def test_note_only_report_is_clean(self):
+        report = Report(target=".", notes=("GitHub check skipped: local HEAD is old",))
+        with patch("issuegap.cli.scan", return_value=report):
+            code, out, _ = run([])
+        self.assertEqual(code, 0)
+        self.assertIn("GitHub check skipped", out)
+
     def test_target_without_scan_subcommand(self):
         code, out, _ = run(["not-a-target"])
         self.assertEqual(code, 2)

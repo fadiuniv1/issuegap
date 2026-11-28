@@ -19,6 +19,11 @@ EXIT_USAGE = 2
 
 BUILTIN_COMMANDS = {"scan", "diff", "probes", "version"}
 GLOBAL_FLAGS = {"-h", "--help", "--version"}
+USAGE_NOTE_PREFIXES = (
+    "target must be",
+    "no probes selected",
+    "could not fetch sources",
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -116,7 +121,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
         output = Path(args.output)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(rendered, encoding="utf-8")
-    if report.notes and not report.findings:
+    if not report.findings and any(
+        note.startswith(prefix)
+        for note in report.notes
+        for prefix in USAGE_NOTE_PREFIXES
+    ):
         return EXIT_USAGE
     return EXIT_FINDINGS if report.findings else EXIT_CLEAN
 

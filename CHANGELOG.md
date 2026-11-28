@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- A "GitHub check skipped" note no longer makes a clean scan exit with the
+  usage-error code. Only real usage problems do.
+
 ## 0.6.0
 
 - Local scans now read git remotes before checking GitHub issues. The lookup
