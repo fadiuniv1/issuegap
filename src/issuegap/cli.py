@@ -17,18 +17,39 @@ EXIT_CLEAN = 0
 EXIT_FINDINGS = 1
 EXIT_USAGE = 2
 
+BUILTIN_COMMANDS = {"scan", "diff", "probes", "version"}
+GLOBAL_FLAGS = {"-h", "--help", "--version"}
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="issuegap",
         description="Find bugs in a repository that nobody reported yet.",
+        epilog=(
+            "Common uses:\n"
+            "  issuegap                  scan this folder\n"
+            "  issuegap owner/repo       scan a repo and check its issues/PRs\n"
+            "  issuegap --json           print JSON instead of markdown\n"
+            "  issuegap diff a.json b.json\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"issuegap {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="scan a local path or an owner/repo target")
-    p_scan.add_argument("target", help="local directory or GitHub owner/repo")
-    p_scan.add_argument("--github", action="store_true", help="fetch issues/PRs and hide known bugs")
+    p_scan.add_argument(
+        "target",
+        nargs="?",
+        default=".",
+        help="local directory or GitHub owner/repo (default: .)",
+    )
+    p_scan.add_argument(
+        "--github",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="check issues/PRs; on by default for owner/repo, off for local paths",
+    )
     p_scan.add_argument("--token-env", default="GITHUB_TOKEN", help="env var holding a GitHub token")
     p_scan.add_argument("--format", choices=("markdown", "json"), default="markdown")
     p_scan.add_argument("--output", help="also write the report to this file")
@@ -99,9 +120,19 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return EXIT_FINDINGS if report.findings else EXIT_CLEAN
 
 
+def _normalize(argv: list[str] | None) -> list[str]:
+    """Make the common case a bare command: issuegap [target] [options]."""
+    words = list(sys.argv[1:] if argv is None else argv)
+    if not words:
+        return ["scan", "."]
+    if words[0] in GLOBAL_FLAGS or words[0] in BUILTIN_COMMANDS:
+        return words
+    return ["scan", *words]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_normalize(argv))
     try:
         return args.func(args)
     except (OSError, ValueError) as exc:

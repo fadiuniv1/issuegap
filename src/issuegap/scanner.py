@@ -34,12 +34,15 @@ def _local_sources(path: Path) -> dict[str, str]:
 def scan(
     target: str,
     *,
-    use_github: bool = False,
+    use_github: bool | None = None,
     token: str | None = None,
     only: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
 ) -> Report:
-    """Scan a local directory or an owner/repo GitHub target."""
+    """Scan a local directory or an owner/repo GitHub target.
+
+    use_github=None means "decide from the target": on for owner/repo, off for a local path.
+    """
     notes: list[str] = []
     local = Path(target).expanduser()
     if local.is_dir():
@@ -53,7 +56,8 @@ def scan(
             _, files = gh.fetch_sources(owner, repo, token)
         except gh.GitHubError as exc:
             return Report(target=label, notes=(f"could not fetch sources: {exc}",))
-        if use_github:
+        check_issues = True if use_github is None else use_github
+        if check_issues:
             try:
                 issues = gh.fetch_issues(owner, repo, token)
             except gh.GitHubError as exc:

@@ -23,35 +23,47 @@ PYTHONPATH=src python -m issuegap version
 
 ## Use it
 
-Scan a GitHub repo:
+The common case is one command. In a checkout, `issuegap` scans the folder you are standing in:
 
 ```sh
-issuegap scan brandynfisher/ToolReplay
+issuegap
 ```
 
-Add `--github` to drop findings that already have an issue or PR:
+Give it a GitHub repo and it also checks issues and PRs, so you don't get told about something that was already reported:
 
 ```sh
-issuegap scan brandynfisher/ToolReplay --github
+issuegap brandynfisher/ToolReplay
 ```
 
-Scan a local folder instead:
+A local folder works the same way:
 
 ```sh
-issuegap scan ./some-repo
+issuegap ../ToolReplay
+```
+
+If you would rather skip the GitHub lookup, add `--no-github`:
+
+```sh
+issuegap brandynfisher/ToolReplay --no-github
+```
+
+The old spelling still works, so scripts don't break:
+
+```sh
+issuegap scan owner/repo --github
 ```
 
 JSON output is there if you want to feed something else:
 
 ```sh
-issuegap scan owner/repo --format json --output report.json
+issuegap owner/repo --format json --output report.json
 ```
 
 You can limit which probes run. I use this when I want to check one specific thing:
 
 ```sh
-issuegap scan owner/repo --only version-drift,entry-points
-issuegap scan owner/repo --exclude mutable-defaults
+issuegap owner/repo --only version-drift,entry-points
+issuegap owner/repo --exclude mutable-defaults
 ```
 
 And when you have two reports, `diff` tells you what got fixed and what appeared:

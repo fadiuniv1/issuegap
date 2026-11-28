@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- `issuegap` with no arguments scans the current folder.
+- `issuegap owner/repo` now checks issues and PRs automatically; the old
+  `scan` command and `--github` flag still work.
+- Added `--no-github` for when you want a repo scan without the issue lookup.
+- The target argument is optional and defaults to `.`.
+
 ## 0.4.0
 
 - Added four probes: `entry-points`, `hardcoded-secrets`, `missing-encoding`

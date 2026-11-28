@@ -1,8 +1,10 @@
 import contextlib
 import io
 import unittest
+from unittest.mock import patch
 
 from issuegap import cli
+from issuegap.models import Report
 
 
 def run(argv):
@@ -32,6 +34,35 @@ class TestCli(unittest.TestCase):
         code, out, _ = run(["scan", "not-a-target", "--format", "json"])
         self.assertEqual(code, 2)
         self.assertIn('"target"', out)
+
+    def test_bare_command_scans_current_folder(self):
+        with patch("issuegap.cli.scan", return_value=Report(target=".")) as mocked:
+            code, out, _ = run([])
+        self.assertEqual(code, 0)
+        self.assertIn("issuegap report", out)
+        self.assertEqual(mocked.call_args.args, (".",))
+        self.assertIsNone(mocked.call_args.kwargs["use_github"])
+
+    def test_target_without_scan_subcommand(self):
+        code, out, _ = run(["not-a-target"])
+        self.assertEqual(code, 2)
+        self.assertIn("target must be", out)
+
+    def test_owner_repo_uses_auto_github(self):
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            code, _, _ = run(["owner/repo"])
+        self.assertEqual(code, 0)
+        self.assertIsNone(mocked.call_args.kwargs["use_github"])
+
+    def test_no_github_flag_opt_out(self):
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            run(["owner/repo", "--no-github"])
+        self.assertIs(mocked.call_args.kwargs["use_github"], False)
+
+    def test_explicit_scan_command_still_works(self):
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            run(["scan", "owner/repo", "--github"])
+        self.assertIs(mocked.call_args.kwargs["use_github"], True)
 
 
 if __name__ == "__main__":

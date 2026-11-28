@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from issuegap import cli
 from issuegap.probes.base import SourceBundle
@@ -58,6 +59,30 @@ class TestNewProbes(unittest.TestCase):
     def test_assert_in_tests_is_ignored(self):
         files = {"tests/test_demo.py": "def test_x():\n    assert True\n"}
         self.assertEqual(AssertStatementsProbe().run(bundle(files)), [])
+
+
+class TestAutoGithub(unittest.TestCase):
+    def test_owner_repo_checks_issues_by_default(self):
+        with (
+            patch("issuegap.scanner.gh.fetch_sources", return_value=("main", {})),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
+            report = scan("owner/repo", only=["version-drift"])
+        self.assertEqual(report.target, "owner/repo")
+        issues.assert_called_once()
+
+    def test_explicit_false_skips_issues(self):
+        with (
+            patch("issuegap.scanner.gh.fetch_sources", return_value=("main", {})),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=[]) as issues,
+        ):
+            scan("owner/repo", use_github=False, only=["version-drift"])
+        issues.assert_not_called()
+
+    def test_local_path_never_checks_issues(self):
+        with patch("issuegap.scanner.gh.fetch_issues") as issues:
+            scan(".", only=["version-drift"])
+        issues.assert_not_called()
 
 
 class TestCliFeatures(unittest.TestCase):

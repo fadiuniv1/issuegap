@@ -39,6 +39,14 @@ class TestMoreProbes(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("frobnicate", findings[0].evidence)
 
+    def test_repo_target_is_not_a_command(self):
+        files = {
+            "pyproject.toml": '[project]\nname="demo"\nversion="1.0.0"\n[project.scripts]\ndemo="demo.cli:main"\n',
+            "src/demo/cli.py": 'sub.add_parser("scan")\n',
+            "README.md": "```sh\n$ demo owner/repo\n$ demo ../local\n```\n",
+        }
+        self.assertEqual(DocumentedCommandsProbe().run(bundle(files)), [])
+
     def test_unclosed_file(self):
         files = {"src/demo/mod.py": 'def f():\n    handle = open("x")\n'}
         findings = UnclosedFilesProbe().run(bundle(files))

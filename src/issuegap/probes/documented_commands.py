@@ -34,8 +34,10 @@ class DocumentedCommandsProbe(Probe):
                 pass
 
         readme = bundle.get("README.md") or bundle.get("readme.md") or ""
+        # A first word followed by '/' is a target (owner/repo), not a subcommand.
         pattern = re.compile(
-            rf"^\s*(?:\$\s*)?(?:python\s+-m\s+{re.escape(package)}|{re.escape(program)})\s+([A-Za-z][\w-]*)"
+            rf"^\s*(?:\$\s*)?(?:python\s+-m\s+{re.escape(package)}|{re.escape(program)})"
+            rf"\s+([A-Za-z][\w-]*)(?!\S*/)"
         )
         documented: set[str] = set()
         first_lines: dict[str, int] = {}
