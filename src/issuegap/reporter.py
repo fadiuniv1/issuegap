@@ -7,6 +7,43 @@ import json
 from issuegap.models import Report
 
 
+def _finding_lines(items) -> list[str]:
+    lines = []
+    for item in items:
+        lines.append(
+            f"- {item.get('severity', '?').upper()} {item.get('title', '?')} "
+            f"({item.get('file')}:{item.get('line')}) [{item.get('probe')}]"
+        )
+    return lines
+
+
+def diff_reports(old: dict, new: dict) -> str:
+    """Compare two report dictionaries and print what changed."""
+
+    def key(item: dict) -> tuple:
+        return (item.get("file", ""), item.get("line"), item.get("probe", ""), item.get("title", ""))
+
+    old_items = {key(item): item for item in old.get("findings", [])}
+    new_items = {key(item): item for item in new.get("findings", [])}
+    added = [new_items[k] for k in sorted(new_items.keys() - old_items.keys(), key=str)]
+    removed = [old_items[k] for k in sorted(old_items.keys() - new_items.keys(), key=str)]
+
+    lines = [
+        "# issuegap diff",
+        "",
+        f"Old: `{old.get('target', '?')}`",
+        f"New: `{new.get('target', '?')}`",
+        "",
+        f"Added {len(added)}; removed {len(removed)}.",
+        "",
+        "## Added",
+    ]
+    lines.extend(_finding_lines(added) or ["- none"])
+    lines.extend(["", "## Removed"])
+    lines.extend(_finding_lines(removed) or ["- none"])
+    return "\n".join(lines) + "\n"
+
+
 def to_json(report: Report) -> str:
     return json.dumps(report.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from issuegap import gh
@@ -35,6 +36,8 @@ def scan(
     *,
     use_github: bool = False,
     token: str | None = None,
+    only: Iterable[str] | None = None,
+    exclude: Iterable[str] | None = None,
 ) -> Report:
     """Scan a local directory or an owner/repo GitHub target."""
     notes: list[str] = []
@@ -61,9 +64,19 @@ def scan(
     else:
         return Report(target=target, notes=("target must be a directory or owner/repo",))
 
+    selected = all_probes()
+    if only:
+        wanted = set(only)
+        selected = [probe for probe in selected if probe.name in wanted]
+    if exclude:
+        unwanted = set(exclude)
+        selected = [probe for probe in selected if probe.name not in unwanted]
+    if not selected:
+        return Report(target=label, notes=("no probes selected",))
+
     bundle = SourceBundle(files=files)
     findings: list[Finding] = []
-    for probe in all_probes():
+    for probe in selected:
         try:
             findings.extend(probe.run(bundle))
         except Exception as exc:

@@ -1,0 +1,109 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from issuegap import cli
+from issuegap.probes.base import SourceBundle
+from issuegap.probes.assert_statements import AssertStatementsProbe
+from issuegap.probes.entry_points import EntryPointProbe
+from issuegap.probes.hardcoded_secrets import HardcodedSecretsProbe
+from issuegap.probes.missing_encoding import MissingEncodingProbe
+from issuegap.scanner import scan
+
+
+def bundle(files):
+    return SourceBundle(files)
+
+
+class TestNewProbes(unittest.TestCase):
+    def test_entry_point_missing_object(self):
+        files = {
+            "pyproject.toml": '[project]\nname="demo"\nversion="1"\n[project.scripts]\ndemo="demo.cli:missing"\n',
+            "src/demo/cli.py": "def main():\n    pass\n",
+        }
+        findings = EntryPointProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("missing", findings[0].evidence)
+
+    def test_entry_point_present_is_quiet(self):
+        files = {
+            "pyproject.toml": '[project]\nname="demo"\nversion="1"\n[project.scripts]\ndemo="demo.cli:main"\n',
+            "src/demo/cli.py": "def main():\n    pass\n",
+        }
+        self.assertEqual(EntryPointProbe().run(bundle(files)), [])
+
+    def test_hardcoded_secret(self):
+        files = {"src/demo/config.py": 'token = "ghp_abcdefghijklmnopqrstuvwxyz012345"\n'}
+        findings = HardcodedSecretsProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("GitHub", findings[0].title)
+
+    def test_missing_encoding(self):
+        files = {"src/demo/io.py": 'def f():\n    return open("x").read()\n'}
+        findings = MissingEncodingProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+
+    def test_explicit_encoding_is_quiet(self):
+        files = {"src/demo/io.py": 'def f():\n    return open("x", encoding="utf-8").read()\n'}
+        self.assertEqual(MissingEncodingProbe().run(bundle(files)), [])
+
+    def test_assert_in_source(self):
+        files = {"src/demo/check.py": "def f(x):\n    assert x > 0\n"}
+        findings = AssertStatementsProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+
+    def test_assert_in_tests_is_ignored(self):
+        files = {"tests/test_demo.py": "def test_x():\n    assert True\n"}
+        self.assertEqual(AssertStatementsProbe().run(bundle(files)), [])
+
+
+class TestCliFeatures(unittest.TestCase):
+    def test_no_probes_selected(self):
+        report = scan(".", only=["does-not-exist"])
+        self.assertEqual(report.counts["findings"], 0)
+        self.assertIn("no probes selected", report.notes)
+
+    def test_diff_reports_show_added_and_removed(self):
+        old = {
+            "target": "old",
+            "findings": [
+                {
+                    "probe": "p",
+                    "severity": "low",
+                    "title": "fixed bug",
+                    "file": "a.py",
+                    "line": 1,
+                }
+            ],
+        }
+        new = {
+            "target": "new",
+            "findings": [
+                {
+                    "probe": "p",
+                    "severity": "high",
+                    "title": "new bug",
+                    "file": "b.py",
+                    "line": 2,
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            old_path = Path(tmp) / "old.json"
+            new_path = Path(tmp) / "new.json"
+            old_path.write_text(json.dumps(old), encoding="utf-8")
+            new_path.write_text(json.dumps(new), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.main(["diff", str(old_path), str(new_path)])
+        self.assertEqual(code, 1)
+        self.assertIn("Added 1; removed 1", out.getvalue())
+        self.assertIn("new bug", out.getvalue())
+        self.assertIn("fixed bug", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

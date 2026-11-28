@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
 
 from issuegap import __version__
 from issuegap.probes.registry import all_probes
-from issuegap.reporter import to_json, to_markdown
+from issuegap.reporter import diff_reports, to_json, to_markdown
 from issuegap.scanner import scan
 
 EXIT_CLEAN = 0
@@ -31,7 +32,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("--token-env", default="GITHUB_TOKEN", help="env var holding a GitHub token")
     p_scan.add_argument("--format", choices=("markdown", "json"), default="markdown")
     p_scan.add_argument("--output", help="also write the report to this file")
+    p_scan.add_argument("--only", help="comma-separated probe names to run")
+    p_scan.add_argument("--exclude", help="comma-separated probe names to skip")
     p_scan.set_defaults(func=cmd_scan)
+
+    p_diff = sub.add_parser("diff", help="compare two JSON reports")
+    p_diff.add_argument("old", help="older JSON report")
+    p_diff.add_argument("new", help="newer JSON report")
+    p_diff.set_defaults(func=cmd_diff)
 
     p_probes = sub.add_parser("probes", help="list the installed probes")
     p_probes.set_defaults(func=cmd_probes)
@@ -46,15 +54,40 @@ def cmd_version(args: argparse.Namespace) -> int:
     return EXIT_CLEAN
 
 
+def cmd_diff(args: argparse.Namespace) -> int:
+    old = json.loads(Path(args.old).read_text(encoding="utf-8"))
+    new = json.loads(Path(args.new).read_text(encoding="utf-8"))
+    rendered = diff_reports(old, new)
+    sys.stdout.write(rendered)
+    added = [
+        item
+        for item in new.get("findings", [])
+        if item not in old.get("findings", [])
+    ]
+    return EXIT_FINDINGS if added else EXIT_CLEAN
+
+
 def cmd_probes(args: argparse.Namespace) -> int:
     for probe in all_probes():
         sys.stdout.write(f"{probe.name}: {probe.description}\n")
     return EXIT_CLEAN
 
 
+def _split_names(value: str | None) -> list[str] | None:
+    if not value:
+        return None
+    return [name.strip() for name in value.split(",") if name.strip()]
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     token = os.environ.get(args.token_env)
-    report = scan(args.target, use_github=args.github, token=token)
+    report = scan(
+        args.target,
+        use_github=args.github,
+        token=token,
+        only=_split_names(args.only),
+        exclude=_split_names(args.exclude),
+    )
     rendered = to_json(report) if args.format == "json" else to_markdown(report)
     sys.stdout.write(rendered)
     if args.output:

@@ -1,11 +1,15 @@
 """The probe list, kept in one place."""
 
+from issuegap.probes.assert_statements import AssertStatementsProbe
 from issuegap.probes.auth_fields import AuthFieldsProbe
 from issuegap.probes.base import Probe
 from issuegap.probes.chain_anchor import ChainAnchorProbe
 from issuegap.probes.cli_contract import CliContractProbe
 from issuegap.probes.documented_commands import DocumentedCommandsProbe
+from issuegap.probes.entry_points import EntryPointProbe
+from issuegap.probes.hardcoded_secrets import HardcodedSecretsProbe
 from issuegap.probes.http_timeouts import HttpTimeoutsProbe
+from issuegap.probes.missing_encoding import MissingEncodingProbe
 from issuegap.probes.index_continuity import IndexContinuityProbe
 from issuegap.probes.mutable_defaults import MutableDefaultsProbe
 from issuegap.probes.pinned_head import PinnedHeadProbe
@@ -27,6 +31,10 @@ ALL_PROBES: tuple[type[Probe], ...] = (
     UnclosedFilesProbe,
     HttpTimeoutsProbe,
     WeakHashProbe,
+    EntryPointProbe,
+    HardcodedSecretsProbe,
+    MissingEncodingProbe,
+    AssertStatementsProbe,
 )
 
 

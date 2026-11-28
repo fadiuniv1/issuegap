@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Added four probes: `entry-points`, `hardcoded-secrets`, `missing-encoding`
+  and `assert-statements`. Sixteen probes in total now.
+- Added `--only` and `--exclude` so a scan can be limited to chosen probes.
+- Added an `issuegap diff` command that compares two JSON reports and reports
+  added and removed findings.
+- The secrets probe skips test files, so fake tokens in fixtures are not
+  reported as leaks.
+
 ## 0.3.0
 
 - Added five probes: `version-drift`, `documented-commands`, `unclosed-files`,

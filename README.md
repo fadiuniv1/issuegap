@@ -47,11 +47,24 @@ JSON output is there if you want to feed something else:
 issuegap scan owner/repo --format json --output report.json
 ```
 
+You can limit which probes run. I use this when I want to check one specific thing:
+
+```sh
+issuegap scan owner/repo --only version-drift,entry-points
+issuegap scan owner/repo --exclude mutable-defaults
+```
+
+And when you have two reports, `diff` tells you what got fixed and what appeared:
+
+```sh
+issuegap diff before.json after.json
+```
+
 Exit codes: `0` means clean, `1` means it found something, `2` means the command itself went wrong. That makes it usable in CI without much fuss.
 
 ## What it checks right now
 
-There are twelve probes. Most of them read the code and prove the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk. The newer ones also look at packaging and docs, because that is where a few annoying bugs like to hide.
+There are sixteen probes. Most of them read the code and prove the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk. The newer ones also look at packaging and docs, because that is where a few annoying bugs like to hide.
 
 | Probe | What it catches |
 | --- | --- |
@@ -67,6 +80,10 @@ There are twelve probes. Most of them read the code and prove the problem by run
 | `unclosed-files` | `open()` with no `with` block |
 | `http-timeouts` | a network call that can hang forever |
 | `weak-hash` | MD5 or SHA-1 used for integrity |
+| `entry-points` | console script pointing at a missing module or callable |
+| `hardcoded-secrets` | a credential left in source code |
+| `missing-encoding` | `open()` relying on the machine locale |
+| `assert-statements` | runtime checks that vanish under `python -O` |
 
 Run `issuegap probes` to see the installed list.
 
@@ -82,7 +99,7 @@ The first run is below. It only had three probes at the time; four more came lat
 
 ![First issuegap run on ToolReplay](docs/screenshot.png)
 
-The full output is in [`reports/toolreplay.md`](reports/toolreplay.md).
+The full output is in [`reports/toolreplay.md`](reports/toolreplay.md). Running `issuegap diff` between that report and one from the fixed branch says `Added 0; removed 6`, which is a nice way to end that story.
 
 ## How it works, briefly
 

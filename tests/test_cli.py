@@ -21,7 +21,7 @@ class TestCli(unittest.TestCase):
     def test_probes_lists_all(self):
         code, out, _ = run(["probes"])
         self.assertEqual(code, 0)
-        self.assertEqual(len(out.strip().splitlines()), 12)
+        self.assertEqual(len(out.strip().splitlines()), 16)
 
     def test_bad_target_is_usage_error(self):
         code, out, _ = run(["scan", "not-a-target"])
