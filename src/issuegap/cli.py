@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
-from issuegap import __version__
+from issuegap import __version__, gh
 from issuegap.probes.registry import all_probes
 from issuegap.reporter import diff_reports, to_json, to_markdown
 from issuegap.scanner import scan
@@ -107,7 +106,7 @@ def _split_names(value: str | None) -> list[str] | None:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    token = os.environ.get(args.token_env)
+    token = gh.resolve_token(args.token_env)
     report = scan(
         args.target,
         use_github=args.github,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +21,32 @@ class GitHubError(RuntimeError):
 
 def token_from_env(name: str = "GITHUB_TOKEN") -> str | None:
     return os.environ.get(name) or None
+
+
+def resolve_token(name: str = "GITHUB_TOKEN") -> str | None:
+    """Use the env token first, then fall back to an existing `gh auth login`."""
+    token = token_from_env(name)
+    if token:
+        return token
+    try:
+        proc = subprocess.run(
+            ["gh", "auth", "token"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def is_auth_error(exc: GitHubError) -> bool:
+    """True for 401/403 replies, which usually mean an absent or limited token."""
+    message = str(exc)
+    return "GitHub returned 401" in message or "GitHub returned 403" in message
 
 
 def _request(path: str, token: str | None, *, raw: bool = False) -> str:

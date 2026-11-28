@@ -13,6 +13,10 @@ from issuegap.probes.base import SourceBundle
 from issuegap.probes.registry import all_probes
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "build", "dist"}
+NO_AUTH_NOTE = (
+    "GitHub check skipped: unauthenticated requests are rate-limited; "
+    "set GITHUB_TOKEN or run gh auth login"
+)
 
 
 def _local_sources(path: Path) -> dict[str, str]:
@@ -62,11 +66,15 @@ def _local_github_issues(
     remotes = list(state.remotes)
     known = {(remote.owner, remote.repo) for remote in remotes}
     virtual_tips: dict[str, tuple[str | None, str | None]] = {}
+    auth_limited = False
     for remote in list(remotes):
         try:
             info = gh.fetch_repo_info(remote.owner, remote.repo, token)
         except gh.GitHubError as exc:
-            notes.append(f"could not check fork parent for {remote.name}: {exc}")
+            if gh.is_auth_error(exc):
+                auth_limited = True
+            else:
+                notes.append(f"could not check fork parent for {remote.name}: {exc}")
             continue
         parent = info.get("parent") if isinstance(info, dict) else None
         full_name = parent.get("full_name") if isinstance(parent, dict) else None
@@ -99,6 +107,8 @@ def _local_github_issues(
         if state.dirty or not state.head:
             reason = "local tree has uncommitted changes" if state.dirty else "cannot read local HEAD"
             notes.append(f"GitHub check skipped: {reason}")
+            if auth_limited:
+                notes.append(NO_AUTH_NOTE)
             return []
         mismatches: list[str] = []
         for remote in remotes:
@@ -114,6 +124,8 @@ def _local_github_issues(
                 f"GitHub check skipped: local HEAD {state.head[:7]} does not match "
                 + ", ".join(mismatches)
             )
+            if auth_limited:
+                notes.append(NO_AUTH_NOTE)
             return []
 
     notes.append(
@@ -129,9 +141,14 @@ def _local_github_issues(
         try:
             issues.extend(gh.fetch_issues(remote.owner, remote.repo, token))
         except gh.GitHubError as exc:
-            notes.append(f"could not fetch issues from {remote.name}: {exc}")
+            if gh.is_auth_error(exc):
+                auth_limited = True
+            else:
+                notes.append(f"could not fetch issues from {remote.name}: {exc}")
     if forced:
         notes.append("GitHub check forced despite HEAD mismatch on " + ", ".join(forced))
+    if auth_limited:
+        notes.append(NO_AUTH_NOTE)
     return _unique_issues(issues)
 
 
@@ -183,7 +200,10 @@ def scan(
                 issues = gh.fetch_issues(owner, repo, token)
             except gh.GitHubError as exc:
                 issues = []
-                notes.append(f"could not fetch issues: {exc}")
+                if gh.is_auth_error(exc):
+                    notes.append(NO_AUTH_NOTE)
+                else:
+                    notes.append(f"could not fetch issues: {exc}")
         else:
             issues = []
     else:

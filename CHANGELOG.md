@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3
+
+- Token lookup now falls back to `gh auth token`, so a logged-in GitHub CLI is
+  enough; `GITHUB_TOKEN` still takes priority.
+- A 401/403 is reported once as a short hint instead of several raw API errors.
+
 ## 0.6.2
 
 - Forks are now detected from GitHub metadata, so a clone with only an

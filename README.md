@@ -29,7 +29,7 @@ The common case is one command. In a checkout, `issuegap` scans the folder you a
 issuegap
 ```
 
-In a git checkout it also reads `origin` and `upstream`. If `origin` is a fork, it asks GitHub for the parent too, so you don't have to add an `upstream` remote by hand. It uses their issues only when the tree is clean and local HEAD matches the remote default branch; otherwise the report says why it skipped. That check came from a fork I had left for a week — checking it against today's issues would have been misleading. If GitHub rate-limits you, set `GITHUB_TOKEN`; issuegap reads it by default.
+In a git checkout it also reads `origin` and `upstream`. If `origin` is a fork, it asks GitHub for the parent too, so you don't have to add an `upstream` remote by hand. It uses their issues only when the tree is clean and local HEAD matches the remote default branch; otherwise the report says why it skipped. That check came from a fork I had left for a week — checking it against today's issues would have been misleading. If GitHub rate-limits you, run `gh auth login` — issuegap reuses that token. You can still set `GITHUB_TOKEN` yourself if you would rather not use the CLI.
 
 Give it a GitHub repo and it also checks issues and PRs, so you don't get told about something that was already reported:
 

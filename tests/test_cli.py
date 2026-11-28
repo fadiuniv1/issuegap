@@ -43,6 +43,15 @@ class TestCli(unittest.TestCase):
         self.assertEqual(mocked.call_args.args, (".",))
         self.assertIsNone(mocked.call_args.kwargs["use_github"])
 
+    def test_uses_resolved_github_token(self):
+        with (
+            patch("issuegap.cli.gh.resolve_token", return_value="secret") as resolver,
+            patch("issuegap.cli.scan", return_value=Report(target=".")) as mocked,
+        ):
+            run([])
+        resolver.assert_called_once_with("GITHUB_TOKEN")
+        self.assertEqual(mocked.call_args.kwargs["token"], "secret")
+
     def test_note_only_report_is_clean(self):
         report = Report(target=".", notes=("GitHub check skipped: local HEAD is old",))
         with patch("issuegap.cli.scan", return_value=report):

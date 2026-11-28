@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from issuegap import cli
+from issuegap import cli, gh
 from issuegap.gitinfo import GitRemote, GitState
 from issuegap.probes.base import SourceBundle
 from issuegap.probes.assert_statements import AssertStatementsProbe
@@ -186,6 +186,20 @@ class TestAutoGithub(unittest.TestCase):
             report = scan(".", use_github=True, only=["version-drift"])
         issues.assert_called_once()
         self.assertTrue(any("forced despite HEAD mismatch" in note for note in report.notes))
+
+    def test_auth_failure_gives_one_hint(self):
+        remote = GitRemote("origin", "someone", "repo")
+        error = gh.GitHubError("GitHub returned 403 for https://api.github.com/x")
+        with (
+            patch("issuegap.scanner.gitinfo.read", return_value=self.state(remotes=(remote,))),
+            patch("issuegap.scanner.gh.fetch_repo_info", side_effect=error),
+            patch("issuegap.scanner.gitinfo.default_branch", return_value=("main", self.HEAD)),
+            patch("issuegap.scanner.gh.fetch_issues", side_effect=error),
+        ):
+            report = scan(".", only=["version-drift"])
+        hints = [note for note in report.notes if "rate-limited" in note]
+        self.assertEqual(len(hints), 1)
+        self.assertFalse(any("could not fetch issues" in note for note in report.notes))
 
     def test_no_github_flag_skips_local_scan(self):
         with patch("issuegap.scanner.gh.fetch_issues") as issues:
