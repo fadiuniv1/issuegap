@@ -99,6 +99,16 @@ class TestAutoGithub(unittest.TestCase):
             scan("owner/repo", use_github=False, only=["version-drift"])
         issues.assert_not_called()
 
+    def test_match_threshold_is_forwarded(self):
+        issues_data = [{"number": 1, "title": "something", "body": ""}]
+        with (
+            patch("issuegap.scanner.gh.fetch_sources", return_value=("main", {})),
+            patch("issuegap.scanner.gh.fetch_issues", return_value=issues_data),
+            patch("issuegap.scanner.filter_findings", return_value=([], [], [])) as matcher,
+        ):
+            scan("owner/repo", match_threshold=0.7, only=["version-drift"])
+        self.assertEqual(matcher.call_args.kwargs["threshold"], 0.7)
+
     def test_local_matching_remote_checks_issues(self):
         remote = GitRemote("origin", "someone", "repo")
         with (

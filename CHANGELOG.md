@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Issue matching now scores the title and body separately, folds simple
+  plurals, and no longer lets a long body hide an exact title match.
+- Close matches stay in the findings and appear in a new "Possible duplicates"
+  section instead of being silently suppressed.
+- Suppressed and possible matches now show why they matched.
+- Added `--match-threshold` to tune the cutoff; the default is unchanged.
+
 ## 0.6.3
 
 - Token lookup now falls back to `gh auth token`, so a logged-in GitHub CLI is

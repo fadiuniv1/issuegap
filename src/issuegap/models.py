@@ -47,6 +47,7 @@ class Suppressed:
     issue_number: int
     issue_title: str
     score: float
+    reason: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -54,7 +55,13 @@ class Suppressed:
             "issue_number": self.issue_number,
             "issue_title": self.issue_title,
             "score": round(self.score, 3),
+            "reason": self.reason,
         }
+
+
+@dataclass(frozen=True)
+class UncertainMatch(Suppressed):
+    """A close issue match that was kept as unreported on purpose."""
 
 
 @dataclass(frozen=True)
@@ -65,12 +72,14 @@ class Report:
     findings: tuple[Finding, ...] = field(default_factory=tuple)
     suppressed: tuple[Suppressed, ...] = field(default_factory=tuple)
     notes: tuple[str, ...] = field(default_factory=tuple)
+    uncertain: tuple[UncertainMatch, ...] = field(default_factory=tuple)
 
     @property
     def counts(self) -> dict[str, int]:
         return {
             "findings": len(self.findings),
             "suppressed": len(self.suppressed),
+            "uncertain": len(self.uncertain),
         }
 
     def to_dict(self) -> dict[str, object]:
@@ -80,4 +89,5 @@ class Report:
             "notes": list(self.notes),
             "findings": [f.to_dict() for f in sorted(self.findings, key=Finding.key)],
             "suppressed": [s.to_dict() for s in self.suppressed],
+            "uncertain": [s.to_dict() for s in self.uncertain],
         }

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from issuegap import cli
-from issuegap.models import Report
+from issuegap.models import Finding, Report, Severity, Suppressed, UncertainMatch
 
 
 def run(argv):
@@ -79,6 +79,32 @@ class TestCli(unittest.TestCase):
         with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
             run(["scan", "owner/repo", "--github"])
         self.assertIs(mocked.call_args.kwargs["use_github"], True)
+
+    def test_match_threshold_reaches_scan(self):
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            run(["owner/repo", "--match-threshold", "0.7"])
+        self.assertEqual(mocked.call_args.kwargs["match_threshold"], 0.7)
+
+    def test_bad_match_threshold_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            run(["owner/repo", "--match-threshold", "2"])
+
+    def test_report_shows_match_reason_and_possible_duplicates(self):
+        finding = Finding("probe", Severity.MEDIUM, "t", "f.py", 1, "e", "f")
+        report = Report(
+            target=".",
+            findings=(finding,),
+            suppressed=(Suppressed(finding, 12, "already reported", 0.8, "title: reported"),),
+            uncertain=(
+                UncertainMatch(finding, 31, "maybe reported", 0.42, "title: maybe"),
+            ),
+        )
+        with patch("issuegap.cli.scan", return_value=report):
+            code, out, _ = run([])
+        self.assertEqual(code, 1)
+        self.assertIn("via title: reported", out)
+        self.assertIn("## Possible duplicates", out)
+        self.assertIn("via title: maybe", out)
 
 
 if __name__ == "__main__":

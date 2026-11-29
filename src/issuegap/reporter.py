@@ -80,9 +80,19 @@ def to_markdown(report: Report) -> str:
     if report.suppressed:
         lines.extend(["", "## Already reported"])
         for item in report.suppressed:
+            reason = f" via {item.reason}" if item.reason else ""
             lines.append(
                 f"- #{item.issue_number} {item.issue_title} "
-                f"(match {item.score:.2f}) covered: {item.finding.title}"
+                f"(match {item.score:.2f}{reason}) covered: {item.finding.title}"
+            )
+
+    if report.uncertain:
+        lines.extend(["", "## Possible duplicates"])
+        for item in report.uncertain:
+            reason = f" via {item.reason}" if item.reason else ""
+            lines.append(
+                f"- #{item.issue_number} {item.issue_title} "
+                f"(match {item.score:.2f}{reason}) — kept: {item.finding.title}"
             )
 
     return "\n".join(lines) + "\n"

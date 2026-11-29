@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from issuegap import __version__, gh
+from issuegap.matcher import DEFAULT_THRESHOLD
 from issuegap.probes.registry import all_probes
 from issuegap.reporter import diff_reports, to_json, to_markdown
 from issuegap.scanner import scan
@@ -23,6 +24,13 @@ USAGE_NOTE_PREFIXES = (
     "no probes selected",
     "could not fetch sources",
 )
+
+
+def _threshold(value: str) -> float:
+    number = float(value)
+    if not 0.0 <= number <= 1.0:
+        raise argparse.ArgumentTypeError("threshold must be between 0 and 1")
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("--output", help="also write the report to this file")
     p_scan.add_argument("--only", help="comma-separated probe names to run")
     p_scan.add_argument("--exclude", help="comma-separated probe names to skip")
+    p_scan.add_argument(
+        "--match-threshold",
+        type=_threshold,
+        default=DEFAULT_THRESHOLD,
+        help="issue match cutoff from 0 to 1 (default: 0.5)",
+    )
     p_scan.set_defaults(func=cmd_scan)
 
     p_diff = sub.add_parser("diff", help="compare two JSON reports")
@@ -113,6 +127,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         token=token,
         only=_split_names(args.only),
         exclude=_split_names(args.exclude),
+        match_threshold=args.match_threshold,
     )
     rendered = to_json(report) if args.format == "json" else to_markdown(report)
     sys.stdout.write(rendered)

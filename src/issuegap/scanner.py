@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from issuegap import gh, gitinfo
-from issuegap.matcher import filter_findings
+from issuegap.matcher import DEFAULT_THRESHOLD, filter_findings
 from issuegap.models import Finding, Report, Severity
 from issuegap.probes.base import SourceBundle
 from issuegap.probes.registry import all_probes
@@ -159,6 +159,7 @@ def scan(
     token: str | None = None,
     only: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
+    match_threshold: float = DEFAULT_THRESHOLD,
 ) -> Report:
     """Scan a local directory or an owner/repo GitHub target.
 
@@ -217,12 +218,17 @@ def scan(
         except Exception as exc:
             notes.append(f"probe {probe.name} failed: {type(exc).__name__}: {exc}")
 
-    kept, suppressed = filter_findings(findings, issues) if issues else (findings, [])
+    kept, suppressed, uncertain = (
+        filter_findings(findings, issues, threshold=match_threshold)
+        if issues
+        else (findings, [], [])
+    )
     return Report(
         target=label,
         findings=tuple(kept),
         suppressed=tuple(suppressed),
         notes=tuple(notes),
+        uncertain=tuple(uncertain),
     )
 
 

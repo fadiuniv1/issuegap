@@ -74,6 +74,14 @@ issuegap owner/repo --only version-drift,entry-points
 issuegap owner/repo --exclude mutable-defaults
 ```
 
+You can also change how close an issue has to be before it counts as already reported:
+
+```sh
+issuegap owner/repo --match-threshold 0.7
+```
+
+The default is `0.5`. Close calls are kept as findings and listed under "Possible duplicates" instead of being hidden.
+
 And when you have two reports, `diff` tells you what got fixed and what appeared:
 
 ```sh
@@ -126,13 +134,13 @@ The full output is in [`reports/toolreplay.md`](reports/toolreplay.md). Running 
 1. Pull the Python files from GitHub, or read them from a local folder.
 2. Execute the package from strings using `exec()` and a fake `open()`. This is why the target never gets modified.
 3. Feed each probe deliberately awkward input and watch what happens.
-4. Compare the results with issues and PRs. If someone already reported it, move it to the "Already reported" section instead of shouting about it again.
+4. Compare the results with issues and PRs. If someone already reported it, move it to the "Already reported" section instead of shouting about it again. Close calls go to "Possible duplicates" so you can judge them yourself.
 
 ## What it does not do
 
 It is not a general bug finder. It only knows the patterns someone taught it. Want it to catch something else? Add a probe under `src/issuegap/probes/` and register it in `registry.py`. That is the whole extension point.
 
-It also uses a rough word-overlap score to match findings to issues. It can miss a report worded in a completely different way. The suppressed list is printed so you can check its work.
+It also scores titles and bodies separately when matching findings to issues, folds simple plurals, and ignores stop words. A long issue body no longer drowns out a short, exact title. It can still miss a report worded in a completely different way, so the suppressed and possible-duplicate lists are printed for a quick look.
 
 ## Tests
 
