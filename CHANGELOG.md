@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0
+
+- Added `duplicate-dict-key`, which proves that a repeated literal key drops an
+  entry when the dict is built.
+- Added `shell-command-injection`, which proves that caller data reaches a
+  subprocess call with `shell=True` without executing the command.
+- Eighteen probes in total now.
+
+## 0.8.0
+
+- Findings now have a stable ID based on probe, file, title and evidence.
+  `issuegap diff` uses it when both reports have IDs, so a line move no longer
+  looks like a fix followed by a new bug.
+- Added `--fail-on` to set the lowest severity that makes a scan exit with a
+  failure. Reports still show every finding.
+- Added a GitHub Actions workflow for Python 3.11 and 3.13 on Linux and
+  Windows.
+
 ## 0.7.0
 
 - Issue matching now scores the title and body separately, folds simple

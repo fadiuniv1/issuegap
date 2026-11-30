@@ -20,11 +20,25 @@ def _finding_lines(items) -> list[str]:
 def diff_reports(old: dict, new: dict) -> str:
     """Compare two report dictionaries and print what changed."""
 
-    def key(item: dict) -> tuple:
-        return (item.get("file", ""), item.get("line"), item.get("probe", ""), item.get("title", ""))
+    old_findings = old.get("findings", [])
+    new_findings = new.get("findings", [])
+    use_ids = any(item.get("id") for item in old_findings) and any(
+        item.get("id") for item in new_findings
+    )
 
-    old_items = {key(item): item for item in old.get("findings", [])}
-    new_items = {key(item): item for item in new.get("findings", [])}
+    def key(item: dict) -> tuple:
+        if use_ids:
+            return ("id", item.get("id") or item.get("title", ""))
+        return (
+            "legacy",
+            item.get("file", ""),
+            item.get("line"),
+            item.get("probe", ""),
+            item.get("title", ""),
+        )
+
+    old_items = {key(item): item for item in old_findings}
+    new_items = {key(item): item for item in new_findings}
     added = [new_items[k] for k in sorted(new_items.keys() - old_items.keys(), key=str)]
     removed = [old_items[k] for k in sorted(old_items.keys() - new_items.keys(), key=str)]
 

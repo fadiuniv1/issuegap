@@ -23,7 +23,7 @@ class TestCli(unittest.TestCase):
     def test_probes_lists_all(self):
         code, out, _ = run(["probes"])
         self.assertEqual(code, 0)
-        self.assertEqual(len(out.strip().splitlines()), 16)
+        self.assertEqual(len(out.strip().splitlines()), 18)
 
     def test_bad_target_is_usage_error(self):
         code, out, _ = run(["scan", "not-a-target"])
@@ -88,6 +88,22 @@ class TestCli(unittest.TestCase):
     def test_bad_match_threshold_is_rejected(self):
         with self.assertRaises(SystemExit):
             run(["owner/repo", "--match-threshold", "2"])
+
+    def test_fail_on_high_ignores_lower_severities(self):
+        finding = Finding("probe", Severity.LOW, "low bug", "f.py", 1, "e", "f")
+        report = Report(target=".", findings=(finding,))
+        with patch("issuegap.cli.scan", return_value=report):
+            strict, _, _ = run(["--fail-on", "high"])
+            loose, _, _ = run(["--fail-on", "low"])
+        self.assertEqual(strict, 0)
+        self.assertEqual(loose, 1)
+
+    def test_fail_on_medium_blocks_high(self):
+        finding = Finding("probe", Severity.HIGH, "high bug", "f.py", 1, "e", "f")
+        report = Report(target=".", findings=(finding,))
+        with patch("issuegap.cli.scan", return_value=report):
+            code, _, _ = run(["--fail-on", "medium"])
+        self.assertEqual(code, 1)
 
     def test_report_shows_match_reason_and_possible_duplicates(self):
         finding = Finding("probe", Severity.MEDIUM, "t", "f.py", 1, "e", "f")

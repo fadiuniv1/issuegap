@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -24,11 +25,18 @@ class Finding:
     evidence: str
     suggested_fix: str
 
+    @property
+    def id(self) -> str:
+        """Stable identity that survives a line move in the target file."""
+        raw = f"{self.probe}\0{self.file}\0{self.title}\0{self.evidence}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
     def key(self) -> tuple[str, int, str, str]:
         return (self.file, self.line or 0, self.probe, self.title)
 
     def to_dict(self) -> dict[str, object]:
         return {
+            "id": self.id,
             "probe": self.probe,
             "severity": self.severity.value,
             "title": self.title,

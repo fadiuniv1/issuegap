@@ -10,9 +10,11 @@ from issuegap import cli, gh
 from issuegap.gitinfo import GitRemote, GitState
 from issuegap.probes.base import SourceBundle
 from issuegap.probes.assert_statements import AssertStatementsProbe
+from issuegap.probes.duplicate_dict_key import DuplicateDictKeyProbe
 from issuegap.probes.entry_points import EntryPointProbe
 from issuegap.probes.hardcoded_secrets import HardcodedSecretsProbe
 from issuegap.probes.missing_encoding import MissingEncodingProbe
+from issuegap.probes.shell_command_injection import ShellCommandInjectionProbe
 from issuegap.scanner import _unique_issues, scan
 
 
@@ -60,6 +62,48 @@ class TestNewProbes(unittest.TestCase):
     def test_assert_in_tests_is_ignored(self):
         files = {"tests/test_demo.py": "def test_x():\n    assert True\n"}
         self.assertEqual(AssertStatementsProbe().run(bundle(files)), [])
+
+    def test_duplicate_dict_key(self):
+        files = {"src/demo/config.py": 'values = {"a": 1, "a": 2}\n'}
+        findings = DuplicateDictKeyProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("drops an entry", findings[0].title)
+
+    def test_unique_dict_keys_are_quiet(self):
+        files = {"src/demo/config.py": 'values = {"a": 1, "b": 2}\n'}
+        self.assertEqual(DuplicateDictKeyProbe().run(bundle(files)), [])
+
+    def test_shell_command_injection(self):
+        files = {
+            "src/demo/cli.py": (
+                "import subprocess\n"
+                "def run(cmd):\n"
+                "    return subprocess.run(f'echo {cmd}', shell=True)\n"
+            )
+        }
+        findings = ShellCommandInjectionProbe().run(bundle(files))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("caller-controlled", findings[0].title)
+
+    def test_constant_shell_command_is_quiet(self):
+        files = {
+            "src/demo/cli.py": (
+                "import subprocess\n"
+                "def run():\n"
+                "    return subprocess.run('echo hi', shell=True)\n"
+            )
+        }
+        self.assertEqual(ShellCommandInjectionProbe().run(bundle(files)), [])
+
+    def test_shell_false_is_quiet(self):
+        files = {
+            "src/demo/cli.py": (
+                "import subprocess\n"
+                "def run(cmd):\n"
+                "    return subprocess.run(['echo', cmd], shell=False)\n"
+            )
+        }
+        self.assertEqual(ShellCommandInjectionProbe().run(bundle(files)), [])
 
 
 class TestAutoGithub(unittest.TestCase):

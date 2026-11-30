@@ -88,11 +88,11 @@ And when you have two reports, `diff` tells you what got fixed and what appeared
 issuegap diff before.json after.json
 ```
 
-Exit codes: `0` means clean, `1` means it found something, `2` means the command itself went wrong. That makes it usable in CI without much fuss.
+Exit codes: `0` means clean, `1` means it found something, `2` means the command itself went wrong. In CI you can narrow what counts as a failure with `--fail-on high`, so low-severity findings still show up in the report but do not stop the build.
 
 ## What it checks right now
 
-There are sixteen probes. Most of them read the code and prove the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk. The newer ones also look at packaging and docs, because that is where a few annoying bugs like to hide.
+There are eighteen probes. Most of them read the code and prove the problem by running it in memory — nothing is written to the target repo and no files are downloaded to disk. The newer ones also look at packaging and docs, because that is where a few annoying bugs like to hide.
 
 | Probe | What it catches |
 | --- | --- |
@@ -112,6 +112,8 @@ There are sixteen probes. Most of them read the code and prove the problem by ru
 | `hardcoded-secrets` | a credential left in source code |
 | `missing-encoding` | `open()` relying on the machine locale |
 | `assert-statements` | runtime checks that vanish under `python -O` |
+| `duplicate-dict-key` | a repeated literal key that silently drops a dict entry |
+| `shell-command-injection` | caller data reaching a shell command built with `shell=True` |
 
 Run `issuegap probes` to see the installed list.
 
@@ -148,7 +150,7 @@ It also scores titles and bodies separately when matching findings to issues, fo
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-The probe tests use a saved copy of ToolReplay's source, so they run offline.
+The probe tests use a saved copy of ToolReplay's source, so they run offline. The same suite runs on Python 3.11 and 3.13 on Linux and Windows in GitHub Actions.
 
 ## License
 

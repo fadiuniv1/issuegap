@@ -16,6 +16,7 @@ from issuegap.scanner import scan
 EXIT_CLEAN = 0
 EXIT_FINDINGS = 1
 EXIT_USAGE = 2
+SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2}
 
 BUILTIN_COMMANDS = {"scan", "diff", "probes", "version"}
 GLOBAL_FLAGS = {"-h", "--help", "--version"}
@@ -73,6 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=_threshold,
         default=DEFAULT_THRESHOLD,
         help="issue match cutoff from 0 to 1 (default: 0.5)",
+    )
+    p_scan.add_argument(
+        "--fail-on",
+        choices=tuple(SEVERITY_ORDER),
+        default="low",
+        help="minimum severity that makes a scan exit 1 (default: low)",
     )
     p_scan.set_defaults(func=cmd_scan)
 
@@ -141,7 +148,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for prefix in USAGE_NOTE_PREFIXES
     ):
         return EXIT_USAGE
-    return EXIT_FINDINGS if report.findings else EXIT_CLEAN
+    cutoff = SEVERITY_ORDER[args.fail_on]
+    blocking = [
+        item
+        for item in report.findings
+        if SEVERITY_ORDER.get(item.severity.value, 0) >= cutoff
+    ]
+    return EXIT_FINDINGS if blocking else EXIT_CLEAN
 
 
 def _normalize(argv: list[str] | None) -> list[str]:

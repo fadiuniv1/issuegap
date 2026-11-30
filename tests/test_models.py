@@ -12,6 +12,14 @@ class TestModels(unittest.TestCase):
         self.assertEqual(data["findings"][0]["title"], "a")
         self.assertEqual(data["counts"]["findings"], 2)
 
+    def test_finding_id_ignores_line_numbers(self):
+        first = Finding("p", Severity.HIGH, "bug", "f.py", 1, "e", "f")
+        moved = Finding("p", Severity.HIGH, "bug", "f.py", 99, "e", "f")
+        changed = Finding("p", Severity.HIGH, "bug", "f.py", 1, "other", "f")
+        self.assertEqual(first.id, moved.id)
+        self.assertNotEqual(first.id, changed.id)
+        self.assertEqual(first.to_dict()["id"], first.id)
+
     def test_suppressed_keeps_issue_reference(self):
         finding = Finding("p", Severity.MEDIUM, "t", "f.py", 1, "e", "f")
         item = Suppressed(finding, 7, "already reported", 0.8)
