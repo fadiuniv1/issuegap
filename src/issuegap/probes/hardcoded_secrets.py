@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 from issuegap.models import Finding, Severity
@@ -36,6 +37,7 @@ class HardcodedSecretsProbe(Probe):
                 if not match:
                     continue
                 line = source[: match.start()].count("\n") + 1
+                digest = hashlib.sha256(match.group(0).encode("utf-8")).hexdigest()[:8]
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -44,8 +46,8 @@ class HardcodedSecretsProbe(Probe):
                         file=path,
                         line=line,
                         evidence=(
-                            f"line {line} matches the {label} pattern; the value was "
-                            "redacted from this report"
+                            f"{label} pattern matched (redacted, digest {digest}); the "
+                            "value was removed from this report"
                         ),
                         suggested_fix=(
                             "Remove the value, rotate it, and read it from an environment "

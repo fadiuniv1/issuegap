@@ -33,7 +33,9 @@ def _singular(word: str) -> str:
     if len(word) > 4 and word.endswith(("sses", "xes", "ches", "shes", "zes")):
         return word[:-2]
     if len(word) > 4 and word.endswith("es"):
-        return word[:-2]
+        # Words like "issues"/"causes"/"responses" only add an "s", so strip
+        # one character. Only sibilant stems take the full "-es" ending.
+        return word[:-1]
     if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         return word[:-1]
     return word

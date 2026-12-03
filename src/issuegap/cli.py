@@ -10,7 +10,7 @@ from pathlib import Path
 from issuegap import __version__, gh
 from issuegap.matcher import DEFAULT_THRESHOLD
 from issuegap.probes.registry import all_probes
-from issuegap.reporter import diff_reports, to_json, to_markdown
+from issuegap.reporter import diff_findings, diff_reports, to_json, to_markdown
 from issuegap.scanner import scan
 
 EXIT_CLEAN = 0
@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Common uses:\n"
             "  issuegap                  scan this folder\n"
             "  issuegap owner/repo       scan a repo and check its issues/PRs\n"
-            "  issuegap --json           print JSON instead of markdown\n"
+            "  issuegap --format json  print JSON instead of markdown\n"
             "  issuegap --no-github      skip the GitHub issue lookup\n"
             "  issuegap diff a.json b.json\n"
         ),
@@ -106,11 +106,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     new = json.loads(Path(args.new).read_text(encoding="utf-8"))
     rendered = diff_reports(old, new)
     sys.stdout.write(rendered)
-    added = [
-        item
-        for item in new.get("findings", [])
-        if item not in old.get("findings", [])
-    ]
+    added, _ = diff_findings(old, new)
     return EXIT_FINDINGS if added else EXIT_CLEAN
 
 

@@ -59,26 +59,54 @@ def _module_files(bundle: SourceBundle, package: str) -> dict[str, str]:
     return result
 
 
-def _dependencies(source: str, package: str) -> set[str]:
+def _dependencies(
+    source: str, package: str, module_name: str, is_package: bool
+) -> set[str]:
     deps: set[str] = set()
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return deps
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            if node.module == package:
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                # Resolve `from . import x` / `from ..sub import y` against the
+                # module that contains the import.
+                base_parts = module_name.split(".")
+                if not is_package:
+                    base_parts = base_parts[:-1]
+                drop = node.level - 1
+                if drop:
+                    base_parts = base_parts[:-drop] if drop < len(base_parts) else []
+                base = ".".join(base_parts)
+                if node.module:
+                    base = f"{base}.{node.module}" if base else node.module
+            else:
+                base = node.module or ""
+            if not base:
+                continue
+            if base == package:
                 for alias in node.names:
                     # `from pkg import __version__` imports an attribute, not a module.
                     if alias.name != "*" and not alias.name.startswith("__"):
                         deps.add(f"{package}.{alias.name}")
-            elif node.module.startswith(package + "."):
-                deps.add(node.module)
+            elif base.startswith(package + "."):
+                deps.add(base)
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name == package or alias.name.startswith(package + "."):
                     deps.add(alias.name)
     return deps
+
+
+def node_snippet(source: str, node: ast.AST, limit: int = 80) -> str:
+    """Return a single-line source excerpt that is stable across line moves."""
+    try:
+        segment = ast.get_source_segment(source, node) or ""
+    except Exception:
+        segment = ""
+    snippet = " ".join(segment.split())
+    return snippet[:limit]
 
 
 def verify_sealed_text(chain_module: types.ModuleType, text: str) -> bool:
@@ -101,24 +129,84 @@ def load_package(bundle: SourceBundle, package: str) -> types.ModuleType:
 
     pkg = types.ModuleType(package)
     pkg.__path__ = []  # type: ignore[attr-defined]
+    pkg.__package__ = package
     sys.modules[package] = pkg
 
     init_source = modules.pop(package, None)
-    if init_source is not None:
-        exec(compile(init_source, f"{package}/__init__.py", "exec"), pkg.__dict__)
+    package_names = {
+        name
+        for name in modules
+        if any(other != name and other.startswith(name + ".") for other in modules)
+    }
 
-    deps = {name: _dependencies(source, package) for name, source in modules.items()}
+    # Register every module before executing any of them so relative imports
+    # resolve; __init__.py runs last, after the modules it usually re-exports.
+    for name in modules:
+        mod = types.ModuleType(name)
+        mod.__package__ = name.rpartition(".")[0] or package
+        if name in package_names:
+            mod.__path__ = []  # type: ignore[attr-defined]
+        sys.modules[name] = mod
+        parent_name, _, short = name.rpartition(".")
+        parent = sys.modules.get(parent_name, pkg)
+        setattr(parent, short, mod)
+
+    deps = {
+        name: _dependencies(source, package, name, name in package_names)
+        for name, source in modules.items()
+    }
+    executed = {package}
     remaining = dict(modules)
+    init_done = False
+    last_error: Exception | None = None
+
+    def run_init() -> bool:
+        nonlocal init_done, last_error
+        if init_source is None or init_done:
+            return True
+        try:
+            exec(compile(init_source, f"{package}/__init__.py", "exec"), pkg.__dict__)
+        except Exception as exc:  # re-export may need a submodule that is not ready yet
+            last_error = exc
+            return False
+        init_done = True
+        return True
+
     while remaining:
-        ready = [name for name in remaining if deps[name] <= set(sys.modules)]
-        batch = ready or list(remaining)
-        for name in batch:
-            source = remaining.pop(name)
-            mod = types.ModuleType(name)
+        # Run __init__ as soon as it can succeed so package-level constants such
+        # as __version__ are available to submodules that import them.
+        run_init()
+        progressed = False
+        for name in list(remaining):
+            if not deps[name] <= executed:
+                continue
+            source = remaining[name]
+            mod = sys.modules[name]
             mod.__package__ = name.rpartition(".")[0] or package
-            sys.modules[name] = mod
+            try:
+                exec(compile(source, name.replace(".", "/") + ".py", "exec"), mod.__dict__)
+            except Exception as exc:
+                last_error = exc
+                continue
+            remaining.pop(name)
+            executed.add(name)
+            progressed = True
+        if not remaining:
+            break
+        if progressed:
+            continue
+        # A dependency cycle or a transient import error: run one module so the
+        # next pass can make progress. A real error still surfaces to the probe.
+        name = next(iter(remaining))
+        source = remaining.pop(name)
+        mod = sys.modules[name]
+        try:
             exec(compile(source, name.replace(".", "/") + ".py", "exec"), mod.__dict__)
-            parent_name, _, short = name.rpartition(".")
-            parent = sys.modules.get(parent_name, pkg)
-            setattr(parent, short, mod)
+        except Exception as exc:
+            last_error = exc
+            raise
+        executed.add(name)
+
+    if not run_init() and last_error is not None:
+        raise last_error
     return pkg

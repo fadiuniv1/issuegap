@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle
+from issuegap.probes.base import Probe, SourceBundle, node_snippet
 
 
 def _is_open_call(node: ast.AST) -> bool:
@@ -40,11 +40,12 @@ class UnclosedFilesProbe(Probe):
                 guarded = False
                 while cursor in parents:
                     cursor = parents[cursor]
-                    if isinstance(cursor, ast.With):
+                    if isinstance(cursor, (ast.With, ast.AsyncWith)):
                         guarded = True
                         break
                 if guarded:
                     continue
+                snippet = node_snippet(source, node)
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -52,7 +53,7 @@ class UnclosedFilesProbe(Probe):
                         title="open() is not inside a with block",
                         file=path,
                         line=getattr(node, "lineno", None),
-                        evidence=f"open(...) at line {getattr(node, 'lineno', 0)} has no context manager",
+                        evidence=f"{snippet or 'open(...)'} has no context manager",
                         suggested_fix="Use `with open(...) as handle:` so the handle closes on every path.",
                     )
                 )

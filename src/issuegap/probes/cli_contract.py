@@ -45,12 +45,30 @@ def _unguarded_json_loads(source: str) -> list[int]:
 
 
 def find_package(bundle: SourceBundle) -> str | None:
-    for path in bundle.files:
-        parts = path.replace("\\", "/").split("/")
-        if "cli.py" in parts:
-            idx = parts.index("cli.py")
-            if idx > 0:
-                return parts[idx - 1]
+    normalized = {
+        path.replace("\\", "/").removeprefix("./").lstrip("/") for path in bundle.files
+    }
+    direct: list[str] = []
+    nested: list[str] = []
+    flat: list[str] = []
+    for path in sorted(normalized):
+        parts = [part for part in path.split("/") if part]
+        if len(parts) < 2 or parts[-1] != "cli.py":
+            continue
+        if any(part in {"tests", "test", "__pycache__"} for part in parts[:-1]):
+            continue
+        if len(parts) >= 3 and parts[0] == "src":
+            package = parts[1]
+            if len(parts) == 3:
+                direct.append(package)
+            elif f"src/{package}/__init__.py" in normalized:
+                nested.append(package)
+        elif parts[-2] not in {"src", "scripts", "bin"}:
+            flat.append(parts[-2])
+
+    for group in (direct, nested, flat):
+        if group:
+            return group[0]
     return None
 
 
