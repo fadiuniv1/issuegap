@@ -15,6 +15,11 @@ class TestMatcher(unittest.TestCase):
     def test_tokens_fold_plurals(self):
         self.assertEqual(tokens("errors and timeouts"), {"error", "timeout"})
 
+    def test_tokens_fold_es_plurals(self):
+        self.assertEqual(
+            tokens("issues causes responses"), {"issue", "cause", "response"}
+        )
+
     def test_overlap_score(self):
         self.assertEqual(overlap_score("alpha beta", "alpha beta"), 1.0)
         self.assertEqual(overlap_score("alpha beta", "gamma delta"), 0.0)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle
+from issuegap.probes.base import Probe, SourceBundle, node_snippet
 
 WEAK = {"md5", "sha1"}
 
@@ -37,6 +37,7 @@ class WeakHashProbe(Probe):
                     continue
                 if algorithm not in WEAK:
                     continue
+                snippet = node_snippet(source, node)
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -44,7 +45,7 @@ class WeakHashProbe(Probe):
                         title=f"{algorithm} used for hashing",
                         file=path,
                         line=getattr(node, "lineno", None),
-                        evidence=f"hashlib.{name} at line {getattr(node, 'lineno', 0)}",
+                        evidence=snippet or f"hashlib.{name}",
                         suggested_fix="Use hashlib.sha256 or a newer digest for integrity checks.",
                     )
                 )

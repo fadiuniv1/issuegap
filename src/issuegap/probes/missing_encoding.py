@@ -5,7 +5,20 @@ from __future__ import annotations
 import ast
 
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle
+from issuegap.probes.base import Probe, SourceBundle, node_snippet
+
+
+def _mode_is_binary(node: ast.Call) -> bool:
+    candidates = []
+    if len(node.args) >= 2:
+        candidates.append(node.args[1])
+    for keyword in node.keywords:
+        if keyword.arg == "mode":
+            candidates.append(keyword.value)
+    for value in candidates:
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            return "b" in value.value
+    return False
 
 
 class MissingEncodingProbe(Probe):
@@ -28,6 +41,9 @@ class MissingEncodingProbe(Probe):
                     continue
                 if any(keyword.arg == "encoding" for keyword in node.keywords):
                     continue
+                if _mode_is_binary(node):
+                    continue
+                snippet = node_snippet(source, node)
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -35,7 +51,7 @@ class MissingEncodingProbe(Probe):
                         title="open() called without an explicit encoding",
                         file=path,
                         line=getattr(node, "lineno", None),
-                        evidence=f"open(...) at line {getattr(node, 'lineno', 0)} uses the locale default",
+                        evidence=f"{snippet or 'open(...)'} uses the locale default",
                         suggested_fix="Pass encoding='utf-8' for text files.",
                     )
                 )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle
+from issuegap.probes.base import Probe, SourceBundle, node_snippet
 
 
 class AssertStatementsProbe(Probe):
@@ -26,6 +26,7 @@ class AssertStatementsProbe(Probe):
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Assert):
                     continue
+                snippet = node_snippet(source, node)
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -33,7 +34,7 @@ class AssertStatementsProbe(Probe):
                         title="assert used for a runtime check",
                         file=path,
                         line=getattr(node, "lineno", None),
-                        evidence=f"assert at line {getattr(node, 'lineno', 0)} is skipped under -O",
+                        evidence=f"{snippet or 'assert'} is skipped under -O",
                         suggested_fix="Raise ValueError or a project-specific error instead.",
                     )
                 )

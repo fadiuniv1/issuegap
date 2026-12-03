@@ -17,9 +17,8 @@ def _finding_lines(items) -> list[str]:
     return lines
 
 
-def diff_reports(old: dict, new: dict) -> str:
-    """Compare two report dictionaries and print what changed."""
-
+def diff_findings(old: dict, new: dict) -> tuple[list[dict], list[dict]]:
+    """Return the findings added and removed between two reports."""
     old_findings = old.get("findings", [])
     new_findings = new.get("findings", [])
     use_ids = any(item.get("id") for item in old_findings) and any(
@@ -41,6 +40,13 @@ def diff_reports(old: dict, new: dict) -> str:
     new_items = {key(item): item for item in new_findings}
     added = [new_items[k] for k in sorted(new_items.keys() - old_items.keys(), key=str)]
     removed = [old_items[k] for k in sorted(old_items.keys() - new_items.keys(), key=str)]
+    return added, removed
+
+
+def diff_reports(old: dict, new: dict) -> str:
+    """Compare two report dictionaries and print what changed."""
+
+    added, removed = diff_findings(old, new)
 
     lines = [
         "# issuegap diff",

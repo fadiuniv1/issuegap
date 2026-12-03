@@ -6,11 +6,8 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
-GITHUB_RE = re.compile(
-    r"github\.com[:/](?P<owner>[^/:]+)/(?P<repo>[^/\s]+?)(?:\.git)?/?$",
-    re.IGNORECASE,
-)
 SHA_RE = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
 
 
@@ -31,10 +28,29 @@ class GitState:
 
 def parse_remote_url(url: str) -> tuple[str, str] | None:
     """Return (owner, repo) for a GitHub remote URL, or None for anything else."""
-    match = GITHUB_RE.search(url.strip())
-    if not match:
+    text = url.strip()
+    if "://" in text:
+        parsed = urlparse(text)
+        host = parsed.hostname
+        path = parsed.path
+    else:
+        # scp-like syntax such as git@github.com:owner/repo.git
+        match = re.match(r"^(?:[^@/]+@)?([^/:]+):(.+)$", text)
+        if not match:
+            return None
+        host = match.group(1)
+        path = match.group(2)
+    if not host or host.lower() not in {"github.com", "www.github.com"}:
         return None
-    return match.group("owner"), match.group("repo")
+    parts = [part for part in path.split("/") if part]
+    if len(parts) != 2:
+        return None
+    owner, repo = parts
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    if not owner or not repo:
+        return None
+    return owner, repo
 
 
 def parse_symref(output: str) -> tuple[str | None, str | None]:

@@ -9,6 +9,27 @@ from issuegap.models import Finding, Severity
 from issuegap.probes.base import Probe, SourceBundle
 
 
+def _module_level_names(tree: ast.Module) -> set[str]:
+    """Names a console script can resolve to, including re-exports."""
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name != "*":
+                    names.add(alias.asname or alias.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+    return names
+
+
 class EntryPointProbe(Probe):
     name = "entry-points"
     description = "A [project.scripts] target that does not exist fails at install time."
@@ -51,11 +72,7 @@ class EntryPointProbe(Probe):
                 tree = ast.parse(source)
             except SyntaxError:
                 continue
-            names = {
-                node.name
-                for node in tree.body
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-            }
+            names = _module_level_names(tree)
             if object_name.split(".")[0] not in names:
                 findings.append(
                     Finding(

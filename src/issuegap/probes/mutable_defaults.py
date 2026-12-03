@@ -77,8 +77,8 @@ class MutableDefaultsProbe(Probe):
                     file=path,
                     line=line,
                     evidence=(
-                        f"parameter(s) {names} default to a shared "
-                        f"{type(mutable[0].default).__name__} object (id={id(mutable[0].default)})"
+                        f"parameter(s) {names} default to one shared "
+                        f"{type(mutable[0].default).__name__} object"
                     ),
                     suggested_fix="Use None as the default and create the object inside the function.",
                 )

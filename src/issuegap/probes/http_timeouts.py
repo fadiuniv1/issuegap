@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from issuegap.models import Finding, Severity
-from issuegap.probes.base import Probe, SourceBundle
+from issuegap.probes.base import Probe, SourceBundle, node_snippet
 
 HTTP_VERBS = {"get", "post", "put", "patch", "delete", "request"}
 HTTP_OWNERS = {"requests", "httpx", "session", "client", "http", "api"}
@@ -49,6 +49,7 @@ class HttpTimeoutsProbe(Probe):
                     continue
                 if any(keyword.arg == "timeout" for keyword in node.keywords):
                     continue
+                snippet = node_snippet(source, node)
                 findings.append(
                     Finding(
                         probe=self.name,
@@ -56,7 +57,7 @@ class HttpTimeoutsProbe(Probe):
                         title="network call has no timeout",
                         file=path,
                         line=getattr(node, "lineno", None),
-                        evidence=f"HTTP call at line {getattr(node, 'lineno', 0)} omits timeout=",
+                        evidence=f"{snippet or 'HTTP call'} omits timeout=",
                         suggested_fix="Pass an explicit timeout, for example timeout=20.",
                     )
                 )

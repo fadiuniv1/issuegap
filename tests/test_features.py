@@ -7,14 +7,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from issuegap import cli, gh
-from issuegap.gitinfo import GitRemote, GitState
-from issuegap.probes.base import SourceBundle
+from issuegap.gitinfo import GitRemote, GitState, parse_remote_url
+from issuegap.probes.base import SourceBundle, load_package
 from issuegap.probes.assert_statements import AssertStatementsProbe
+from issuegap.probes.cli_contract import find_package
 from issuegap.probes.duplicate_dict_key import DuplicateDictKeyProbe
 from issuegap.probes.entry_points import EntryPointProbe
 from issuegap.probes.hardcoded_secrets import HardcodedSecretsProbe
 from issuegap.probes.missing_encoding import MissingEncodingProbe
 from issuegap.probes.shell_command_injection import ShellCommandInjectionProbe
+from issuegap.probes.unclosed_files import UnclosedFilesProbe
 from issuegap.scanner import _unique_issues, scan
 
 
@@ -104,6 +106,50 @@ class TestNewProbes(unittest.TestCase):
             )
         }
         self.assertEqual(ShellCommandInjectionProbe().run(bundle(files)), [])
+
+    def test_load_package_runs_init_exports_and_constants(self):
+        files = {
+            "src/demo/__init__.py": "from .cli import main\n__version__ = '1.0'\n",
+            "src/demo/cli.py": "def main():\n    return __import__('demo').__version__\n",
+        }
+        pkg = load_package(bundle(files), "demo")
+        self.assertTrue(callable(pkg.main))
+        self.assertEqual(pkg.__version__, "1.0")
+
+    def test_entry_point_reexport_is_quiet(self):
+        files = {
+            "pyproject.toml": '[project]\nname="demo"\nversion="1"\n[project.scripts]\ndemo="demo.cli:main"\n',
+            "src/demo/cli.py": "from demo.app import main\n",
+            "src/demo/app.py": "def main():\n    pass\n",
+        }
+        self.assertEqual(EntryPointProbe().run(bundle(files)), [])
+
+    def test_find_package_prefers_top_level_package(self):
+        files = {
+            "src/demo/sub/cli.py": "",
+            "src/demo/__init__.py": "",
+            "tests/cli.py": "",
+        }
+        self.assertEqual(find_package(bundle(files)), "demo")
+
+    def test_binary_open_does_not_need_encoding(self):
+        files = {"src/demo/io.py": 'def f():\n    return open("x", "rb").read()\n'}
+        self.assertEqual(MissingEncodingProbe().run(bundle(files)), [])
+
+    def test_async_with_closes_open(self):
+        files = {
+            "src/demo/io.py": (
+                "async def f():\n"
+                "    async with open('x') as handle:\n"
+                "        return handle.read()\n"
+            )
+        }
+        self.assertEqual(UnclosedFilesProbe().run(bundle(files)), [])
+
+    def test_remote_url_requires_github_host(self):
+        self.assertIsNone(parse_remote_url("https://mygithub.com/o/r.git"))
+        self.assertIsNone(parse_remote_url("https://example.com/github.com/o/r.git"))
+        self.assertEqual(parse_remote_url("git@github.com:o/r.git"), ("o", "r"))
 
 
 class TestAutoGithub(unittest.TestCase):
@@ -304,6 +350,30 @@ class TestCliFeatures(unittest.TestCase):
         self.assertIn("Added 1; removed 1", out.getvalue())
         self.assertIn("new bug", out.getvalue())
         self.assertIn("fixed bug", out.getvalue())
+
+    def test_diff_exit_code_ignores_line_moves(self):
+        old = {
+            "target": "old",
+            "findings": [
+                {"id": "abc123", "probe": "p", "severity": "low", "title": "same", "file": "a.py", "line": 1}
+            ],
+        }
+        new = {
+            "target": "new",
+            "findings": [
+                {"id": "abc123", "probe": "p", "severity": "low", "title": "same", "file": "a.py", "line": 99}
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            old_path = Path(tmp) / "old.json"
+            new_path = Path(tmp) / "new.json"
+            old_path.write_text(json.dumps(old), encoding="utf-8")
+            new_path.write_text(json.dumps(new), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cli.main(["diff", str(old_path), str(new_path)])
+        self.assertEqual(code, 0)
+        self.assertIn("Added 0; removed 0", out.getvalue())
 
 
 if __name__ == "__main__":
