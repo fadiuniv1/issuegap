@@ -39,3 +39,28 @@ class TestTokens(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestFetchSources(unittest.TestCase):
+    def test_raw_url_quotes_branch_and_path(self):
+        responses = {
+            "/repos/o/r": {"default_branch": "feature/my branch"},
+            "/repos/o/r/git/trees/feature/my%20branch?recursive=1": {
+                "tree": [{"type": "blob", "path": "src/hello world.py", "size": 10}]
+            },
+        }
+
+        def fake_json(path, token):
+            return responses[path]
+
+        with (
+            patch("issuegap.gh._json", side_effect=fake_json),
+            patch("issuegap.gh._request", return_value="print('hi')\n") as req,
+        ):
+            branch, files = gh.fetch_sources("o", "r")
+
+        self.assertEqual(branch, "feature/my branch")
+        self.assertEqual(files["src/hello world.py"], "print('hi')\n")
+        self.assertEqual(
+            req.call_args.args[0],
+            "https://raw.githubusercontent.com/o/r/feature/my%20branch/src/hello%20world.py",
+        )

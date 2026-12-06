@@ -134,6 +134,11 @@ def fetch_sources(
         if entry.get("size", 0) > max_bytes:
             continue
         encoded = urllib.parse.quote(path)
-        text = _request(f"{RAW_ROOT}/{owner}/{repo}/{branch}/{encoded}", token, raw=True)
+        ref = urllib.parse.quote(branch, safe="/")
+        text = _request(
+            f"{RAW_ROOT}/{urllib.parse.quote(owner)}/{urllib.parse.quote(repo)}/{ref}/{encoded}",
+            token,
+            raw=True,
+        )
         files[path] = text
     return branch, files
