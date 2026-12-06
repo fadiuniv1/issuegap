@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,20 @@ version = "0.9.0"
 description = "Find bugs in a repository that nobody has reported yet."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Fadi Abu Saleh" }]
-keywords = ["git", "github", "code-review", "static-analysis", "bug-finding"]
+keywords = ["git", "github", "code-review", "static-analysis", "bug-finding", "security", "testing"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/fadiuniv1/issuegap"
+Repository = "https://github.com/fadiuniv1/issuegap"
+Issues = "https://github.com/fadiuniv1/issuegap/issues"
 
 [project.scripts]
 issuegap = "issuegap.cli:main"
