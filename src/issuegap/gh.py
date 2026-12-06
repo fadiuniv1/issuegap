@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -81,6 +82,7 @@ def _repo_path(owner: str, repo: str) -> str:
 def fetch_issues(owner: str, repo: str, token: str | None = None) -> list[dict[str, Any]]:
     """Fetch open and closed issues. GitHub includes PRs in this endpoint."""
     found: list[dict[str, Any]] = []
+    last_batch_full = False
     for page in range(1, 11):
         path = (
             f"{_repo_path(owner, repo)}/issues"
@@ -88,10 +90,18 @@ def fetch_issues(owner: str, repo: str, token: str | None = None) -> list[dict[s
         )
         batch = _json(path, token)
         if not isinstance(batch, list) or not batch:
+            last_batch_full = False
             break
         found.extend(batch)
+        last_batch_full = len(batch) >= 100
         if len(batch) < 100:
             break
+    if last_batch_full:
+        print(
+            "issuegap: warning: issue list hit the 1000-item cap; "
+            "older issues may be missing from duplicate checks",
+            file=sys.stderr,
+        )
     return found
 
 
@@ -126,6 +136,12 @@ def fetch_sources(
         f"{_repo_path(owner, repo)}/git/trees/{urllib.parse.quote(branch, safe='/')}?recursive=1",
         token,
     )
+    if isinstance(tree, dict) and tree.get("truncated"):
+        print(
+            "issuegap: warning: repository tree was truncated by GitHub; "
+            "some files may not have been scanned",
+            file=sys.stderr,
+        )
     metadata = {"pyproject.toml", "setup.cfg", "setup.py"}
     files: dict[str, str] = {}
     for entry in tree.get("tree", []):
