@@ -37,6 +37,12 @@ class TestTokens(unittest.TestCase):
         self.assertFalse(gh.is_auth_error(gh.GitHubError("GitHub returned 404 for x")))
 
 
+    def test_repo_path_quotes_owner_repo(self):
+        with patch("issuegap.gh._json", return_value=[]) as j:
+            gh.fetch_issues("o/w n", "r/p", token=None)
+        self.assertIn("/repos/o%2Fw%20n/r%2Fp/issues?", j.call_args.args[0])
+
+
 if __name__ == "__main__":
     unittest.main()
 

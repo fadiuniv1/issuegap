@@ -74,12 +74,16 @@ def _json(path: str, token: str | None) -> Any:
     return json.loads(_request(path, token))
 
 
+def _repo_path(owner: str, repo: str) -> str:
+    return f"/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(repo, safe='')}"
+
+
 def fetch_issues(owner: str, repo: str, token: str | None = None) -> list[dict[str, Any]]:
     """Fetch open and closed issues. GitHub includes PRs in this endpoint."""
     found: list[dict[str, Any]] = []
     for page in range(1, 11):
         path = (
-            f"/repos/{owner}/{repo}/issues"
+            f"{_repo_path(owner, repo)}/issues"
             f"?state=all&per_page=100&page={page}&sort=created&direction=desc"
         )
         batch = _json(path, token)
@@ -93,7 +97,7 @@ def fetch_issues(owner: str, repo: str, token: str | None = None) -> list[dict[s
 
 def fetch_repo_info(owner: str, repo: str, token: str | None = None) -> dict[str, Any]:
     """Return repository metadata, including the parent when it is a fork."""
-    return _json(f"/repos/{owner}/{repo}", token)
+    return _json(_repo_path(owner, repo), token)
 
 
 def fetch_branch_head(
@@ -102,7 +106,7 @@ def fetch_branch_head(
     """Return the sha at a branch tip, or None if GitHub will not tell us."""
     try:
         info = _json(
-            f"/repos/{owner}/{repo}/branches/{urllib.parse.quote(branch, safe='')}",
+            f"{_repo_path(owner, repo)}/branches/{urllib.parse.quote(branch, safe='')}",
             token,
         )
     except GitHubError:
@@ -116,10 +120,10 @@ def fetch_sources(
     owner: str, repo: str, token: str | None = None, max_bytes: int = 200_000
 ) -> tuple[str, dict[str, str]]:
     """Return (default_branch, {path: text}) for Python files in the repo."""
-    info = _json(f"/repos/{owner}/{repo}", token)
+    info = _json(_repo_path(owner, repo), token)
     branch = info.get("default_branch") or "main"
     tree = _json(
-        f"/repos/{owner}/{repo}/git/trees/{urllib.parse.quote(branch)}?recursive=1",
+        f"{_repo_path(owner, repo)}/git/trees/{urllib.parse.quote(branch, safe='/')}?recursive=1",
         token,
     )
     metadata = {"pyproject.toml", "setup.cfg", "setup.py"}
