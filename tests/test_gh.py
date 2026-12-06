@@ -43,6 +43,42 @@ class TestTokens(unittest.TestCase):
         self.assertIn("/repos/o%2Fw%20n/r%2Fp/issues?", j.call_args.args[0])
 
 
+class TestTruncationWarnings(unittest.TestCase):
+    def test_fetch_issues_warns_at_cap(self):
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with (
+            patch("issuegap.gh._json", return_value=[{"number": 1}] * 100),
+            contextlib.redirect_stderr(err),
+        ):
+            issues = gh.fetch_issues("o", "r")
+        self.assertEqual(len(issues), 1000)
+        self.assertIn("1000-item cap", err.getvalue())
+
+    def test_fetch_sources_warns_on_truncated_tree(self):
+        import contextlib
+        import io
+
+        responses = {
+            "/repos/o/r": {"default_branch": "main"},
+            "/repos/o/r/git/trees/main?recursive=1": {
+                "truncated": True,
+                "tree": [{"type": "blob", "path": "a.py", "size": 3}],
+            },
+        }
+        err = io.StringIO()
+        with (
+            patch("issuegap.gh._json", side_effect=lambda path, token: responses[path]),
+            patch("issuegap.gh._request", return_value="x = 1\n"),
+            contextlib.redirect_stderr(err),
+        ):
+            _branch, files = gh.fetch_sources("o", "r")
+        self.assertEqual(files, {"a.py": "x = 1\n"})
+        self.assertIn("tree was truncated", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
 
