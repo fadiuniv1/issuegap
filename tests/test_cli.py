@@ -85,6 +85,14 @@ class TestCli(unittest.TestCase):
             run(["owner/repo", "--match-threshold", "0.7"])
         self.assertEqual(mocked.call_args.kwargs["match_threshold"], 0.7)
 
+    def test_isolated_flag_reaches_scan(self):
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            run(["owner/repo"])
+        self.assertIs(mocked.call_args.kwargs["isolated"], True)
+        with patch("issuegap.cli.scan", return_value=Report(target="owner/repo")) as mocked:
+            run(["owner/repo", "--no-isolated"])
+        self.assertIs(mocked.call_args.kwargs["isolated"], False)
+
     def test_bad_match_threshold_is_rejected(self):
         with self.assertRaises(SystemExit):
             run(["owner/repo", "--match-threshold", "2"])

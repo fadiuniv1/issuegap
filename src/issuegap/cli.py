@@ -45,8 +45,9 @@ def build_parser() -> argparse.ArgumentParser:
             "  issuegap --format json  print JSON instead of markdown\n"
             "  issuegap --no-github      skip the GitHub issue lookup\n"
             "  issuegap diff a.json b.json\n\n"
-            "Note: scanning executes the target package's module-level code\n"
-            "in this process. Only scan repositories you trust to execute.\n"
+            "Note: some probes execute the target package's module-level\n"
+            "code (in a child process by default). Only scan repositories\n"
+            "you trust to execute.\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -82,6 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=tuple(SEVERITY_ORDER),
         default="low",
         help="minimum severity that makes a scan exit 1 (default: low)",
+    )
+    p_scan.add_argument(
+        "--isolated",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="run probes in a child process with credential env vars stripped (default: on; --no-isolated runs in-process)",
     )
     p_scan.set_defaults(func=cmd_scan)
 
@@ -133,6 +140,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         only=_split_names(args.only),
         exclude=_split_names(args.exclude),
         match_threshold=args.match_threshold,
+        isolated=args.isolated,
     )
     rendered = to_json(report) if args.format == "json" else to_markdown(report)
     sys.stdout.write(rendered)
