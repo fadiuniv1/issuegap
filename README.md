@@ -138,11 +138,13 @@ The full output is in [`reports/toolreplay.md`](reports/toolreplay.md). Running 
 3. Feed each probe deliberately awkward input and watch what happens.
 4. Compare the results with issues and PRs. If someone already reported it, move it to the "Already reported" section instead of shouting about it again. Close calls go to "Possible duplicates" so you can judge them yourself.
 
-> **Safety:** step 2 executes the scanned package's module-level code in
-> the `issuegap` process. Only scan repositories whose code you trust to
-> execute on your machine (your own projects, reviewed forks). A hostile
-> repository could run arbitrary code with your permissions during a
-> scan. Subprocess/sandbox isolation is tracked in issue #9.
+> **Safety:** step 2 executes the scanned package's module-level code.
+> Probes run in a child process by default (`--isolated`, with
+> credential-shaped environment variables stripped and a timeout), but
+> that is containment, not a sandbox: the child still runs with your
+> permissions. Only scan repositories whose code you trust to execute
+> on your machine (your own projects, reviewed forks). `--no-isolated`
+> runs probes in the scanner process instead.
 
 ## What it does not do
 

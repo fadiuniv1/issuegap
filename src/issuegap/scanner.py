@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import sys
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -152,6 +156,77 @@ def _local_github_issues(
     return _unique_issues(issues)
 
 
+_SECRET_ENV_MARKERS = ("TOKEN", "SECRET", "PASSWORD", "PASSWD", "API_KEY", "APIKEY", "PRIVATE_KEY")
+
+
+def _run_probes_isolated(
+    files: dict[str, str],
+    only: Iterable[str] | None,
+    exclude: Iterable[str] | None,
+    timeout: float = 120,
+) -> tuple[list[Finding], list[str]]:
+    """Run probes in a child process with credential-shaped env vars stripped."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not any(marker in key.upper() for marker in _SECRET_ENV_MARKERS)
+    }
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if env.get("PYTHONPATH"):
+        env["PYTHONPATH"] = os.pathsep.join(
+            entry if os.path.isabs(entry) else os.path.join(os.getcwd(), entry)
+            for entry in env["PYTHONPATH"].split(os.pathsep)
+            if entry
+        )
+    request = {
+        "files": files,
+        "only": list(only) if only else None,
+        "exclude": list(exclude) if exclude else None,
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="issuegap-worker-") as workdir:
+            proc = subprocess.run(
+                [sys.executable, "-m", "issuegap._worker"],
+                input=json.dumps(request),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                env=env,
+                cwd=workdir,
+                check=False,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [], [f"isolated probe run failed: {type(exc).__name__}: {exc}"]
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip().splitlines()
+        tail = detail[-1] if detail else f"exit {proc.returncode}"
+        return [], [f"isolated probe run failed: {tail}"]
+    try:
+        payload = json.loads(proc.stdout or "{}")
+        findings = [
+            Finding(
+                probe=str(item["probe"]),
+                severity=Severity(str(item["severity"])),
+                title=str(item["title"]),
+                file=str(item["file"]),
+                line=item.get("line") if isinstance(item.get("line"), int) else None,
+                evidence=str(item["evidence"]),
+                suggested_fix=str(item["suggested_fix"]),
+            )
+            for item in payload.get("findings") or []
+        ]
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        return [], [f"isolated probe run failed: invalid worker output: {exc}"]
+    notes = [
+        f"probe {item.get('probe')} failed: {item.get('error')}"
+        for item in payload.get("errors") or []
+        if isinstance(item, dict)
+    ]
+    return findings, notes
+
+
 def scan(
     target: str,
     *,
@@ -160,6 +235,8 @@ def scan(
     only: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
     match_threshold: float = DEFAULT_THRESHOLD,
+    isolated: bool = True,
+    probe_timeout: float = 120,
 ) -> Report:
     """Scan a local directory or an owner/repo GitHub target.
 
@@ -210,13 +287,17 @@ def scan(
     else:
         issues = _local_github_issues(local, use_github, token, notes)
 
-    bundle = SourceBundle(files=files)
-    findings: list[Finding] = []
-    for probe in selected:
-        try:
-            findings.extend(probe.run(bundle))
-        except Exception as exc:
-            notes.append(f"probe {probe.name} failed: {type(exc).__name__}: {exc}")
+    if isolated:
+        findings, probe_notes = _run_probes_isolated(files, only, exclude, timeout=probe_timeout)
+        notes.extend(probe_notes)
+    else:
+        bundle = SourceBundle(files=files)
+        findings = []
+        for probe in selected:
+            try:
+                findings.extend(probe.run(bundle))
+            except Exception as exc:
+                notes.append(f"probe {probe.name} failed: {type(exc).__name__}: {exc}")
 
     kept, suppressed, uncertain = (
         filter_findings(findings, issues, threshold=match_threshold)
