@@ -42,7 +42,7 @@ class TestNewProbes(unittest.TestCase):
         self.assertEqual(EntryPointProbe().run(bundle(files)), [])
 
     def test_hardcoded_secret(self):
-        files = {"src/demo/config.py": 'token = "ghp_abcdefghijklmnopqrstuvwxyz012345"\n'}
+        files = {"src/demo/config.py": 'token = "ghp_' + 'abcdefghijklmnopqrstuvwxyz012345"\n'}
         findings = HardcodedSecretsProbe().run(bundle(files))
         self.assertEqual(len(findings), 1)
         self.assertIn("GitHub", findings[0].title)
