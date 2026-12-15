@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed local source scanning skipping every file when the checkout path
+  contains a skipped directory name such as `build/`.
+- Unreadable candidate files are skipped instead of crashing the scan.
+
 ## 0.9.0
 
 - Added `duplicate-dict-key`, which proves that a repeated literal key drops an
