@@ -31,11 +31,20 @@ def _local_sources(path: Path) -> dict[str, str]:
         if direct.is_file():
             candidates.append(direct)
     for file in candidates:
-        if any(part in SKIP_DIRS for part in file.parts):
+        try:
+            rel = file.relative_to(path)
+        except ValueError:
             continue
-        if file.stat().st_size > 200_000:
+        # Check only the path inside the target: a checkout that happens to
+        # live under e.g. C:\build must not be skipped wholesale.
+        if any(part in SKIP_DIRS for part in rel.parts):
             continue
-        files[file.relative_to(path).as_posix()] = file.read_text(encoding="utf-8", errors="replace")
+        try:
+            if file.stat().st_size > 200_000:
+                continue
+            files[rel.as_posix()] = file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
     return files
 
 
